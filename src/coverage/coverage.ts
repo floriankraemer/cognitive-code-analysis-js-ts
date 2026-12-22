@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { fileErrorReason } from '../file-system.ts';
 import { type CoverageReport, type LineHits, type ScoredMethod, UserError } from '../types.ts';
-import { errorMessage, hasCode } from '../util.ts';
+import { hasCode } from '../util.ts';
 import { parseClover } from './clover.ts';
 import { parseCobertura } from './cobertura.ts';
 import { parseLcov } from './lcov.ts';
@@ -97,6 +98,6 @@ function readReport(path: string): string {
 }
 
 function invalid(path: string, error: unknown): UserError {
-  const reason = errorMessage(error);
+  const reason = fileErrorReason(error);
   return new UserError(`Invalid coverage file ${path}: ${reason}`);
 }

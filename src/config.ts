@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileErrorReason } from './file-system.ts';
 import type {
   CacheConfig,
   Config,
@@ -84,7 +85,7 @@ function readText(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    throw new UserError(`Cannot read config file ${file}: ${errorMessage(error)}`);
+    throw new UserError(`Cannot read config file ${file}: ${fileErrorReason(error)}`);
   }
 }
 
