@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { CONFIG_FILE, defaultConfig } from './config.ts';
 import { serializeConfig } from './config-writer.ts';
@@ -87,9 +87,7 @@ export async function runInit(options: InitOptions, io: InitIo): Promise<number>
   const colors = createColors(io.colour);
   const target = resolve(io.cwd, options.path ?? CONFIG_FILE);
   try {
-    if (!options.force && existsSync(target)) {
-      throw alreadyExists(target);
-    }
+    assertWritable(target, options.force);
     const config = await collectSettings(options.silent ? undefined : io.prompt, io);
     writeConfig(target, serializeConfig(config), options.force);
   } catch (error) {
@@ -101,6 +99,18 @@ export async function runInit(options: InitOptions, io: InitIo): Promise<number>
   }
   io.stdout(`${colors.info(`Created config at: ${target}`)}\n`);
   return 0;
+}
+
+function assertWritable(target: string, force: boolean): void {
+  if (!existsSync(target)) {
+    return;
+  }
+  if (statSync(target).isDirectory()) {
+    throw new UserError(`Cannot create the config file, ${target} is a directory.`);
+  }
+  if (!force) {
+    throw alreadyExists(target);
+  }
 }
 
 function alreadyExists(target: string): UserError {
