@@ -222,7 +222,7 @@ TypeScript types are never counted.
 
 | Column            | Counting rule                                                                                                                                                                                                     |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lines             | Lines from the first to the last line of the function, including its decorators.                                                                                                                                  |
+| Lines             | Lines from the first to the last line of the function, including the decorators of a method.                                                                                                                      |
 | Arguments         | Parameters, without a TypeScript `this` parameter.                                                                                                                                                                |
 | Returns           | `return` statements, including those of nested functions. The expression body of an arrow function is not a return.                                                                                               |
 | Variables         | Distinct names declared inside the function: variables, `catch` bindings, and names and parameters of nested functions. `this` counts as one if used. Names equal to a parameter of the function are not counted. |
@@ -257,7 +257,7 @@ Cyclomatic complexity and understandability are rated `low` up to 5, `medium` up
 - Operators: binary and logical operators, `=` (also in a variable declaration with a value), function calls and method calls.
   Each operator symbol is one distinct operator, all function calls are one, and all method calls are one.
 - Operands: variable names, `this`, strings, numbers, big integers and template literals without placeholders.
-  Property names, names of called functions and labels are not operands.
+  Property names, names of called functions, class names after `new` and labels are not operands.
 - Not counted: unary, update and compound assignment operators, ternaries, `new`, keywords, `true`, `false`, `null` and regular expressions.
 
 With `N` as all operators and operands, `n` as the distinct ones, `n1` as distinct operators, `n2` as distinct operands and `N2` as all operands:
@@ -273,6 +273,8 @@ effort     = difficulty * volume
 - tscca also measures functions outside of classes.
 - Variables are counted by their declaration.
   A variable from an outer scope or an import that the function only reads is not counted.
+- A constant or static member read as `Foo.BAR` counts as a property access, while PHP does not count `Foo::BAR`.
+  Such functions can score slightly higher than in PHP.
 - The configuration is JSON (`tscca.json`), not YAML.
 - File paths are printed relative to the current directory.
 - A file without a class is shown as a module table.
