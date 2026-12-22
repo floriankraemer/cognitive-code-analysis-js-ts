@@ -22,8 +22,12 @@ npm install --save-dev https://github.com/floriankraemer/cognitive-code-analysis
 ## Quick start
 
 ```bash
+npx tscca init
 npx tscca analyse src
 ```
+
+`tscca init` creates a `tscca.json` configuration file and is optional.
+On a terminal, it asks for each setting.
 
 For this file in `src/order.ts`:
 
@@ -57,6 +61,7 @@ tscca prints:
 
 ```txt
 Config: built-in
+Cache: enabled
 
 Found 1 file. Starting analysis.
 
@@ -77,7 +82,13 @@ By default, only functions with a score above the threshold are listed.
 
 ```bash
 tscca analyse <path>... [options]
+tscca init [options]
 ```
+
+`tscca --help` lists the commands, and `tscca <command> --help` shows the options of a command.
+`tscca --version` shows the version.
+
+### `analyse`
 
 `analyze` is an alias of `analyse`.
 A path is a file or a directory.
@@ -87,20 +98,40 @@ tscca reads `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts` and `.cts` file
 It skips declaration files such as `.d.ts`, and the `node_modules` and `.git` directories.
 It does not skip build output such as `dist`, so analyse your source directory or exclude those files.
 
-| Option                    | Description                                                                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-c`, `--config <file>`   | Configuration file. The default is `./tscca.json`, if it exists.                                                                                                          |
-| `-s`, `--sort-by <field>` | Sort functions by `score`, `halstead`, `cyclomatic`, `understandability`, `class`, `method`, `file`, a metric such as `lineCount`, or a weight such as `lineCountWeight`. |
-| `--sort-order <order>`    | `asc` (default) or `desc`.                                                                                                                                                |
-| `--debug`                 | Print total time, time per stage and the number of files and functions.                                                                                                   |
-| `-h`, `--help`            | Show help.                                                                                                                                                                |
-| `-V`, `--version`         | Show the version.                                                                                                                                                         |
+| Option                        | Description                                                                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-c`, `--config <file>`       | Configuration file. The default is `./tscca.json`, if it exists.                                                                                                          |
+| `-s`, `--sort-by <field>`     | Sort functions by `score`, `halstead`, `cyclomatic`, `understandability`, `class`, `method`, `file`, a metric such as `lineCount`, or a weight such as `lineCountWeight`. |
+| `--sort-order <order>`        | `asc` (default) or `desc`.                                                                                                                                                |
+| `-b`, `--baseline <file>`     | Compare with this [baseline](#baseline). The default is the latest file in `.tscca/baseline`.                                                                             |
+| `-g`, `--generate-baseline`   | Write the results as a new baseline.                                                                                                                                      |
+| `--coverage-clover <file>`    | Show [line coverage](#coverage) from a Clover report.                                                                                                                     |
+| `--coverage-cobertura <file>` | Show line coverage from a Cobertura report.                                                                                                                               |
+| `--coverage-lcov <file>`      | Show line coverage from an LCOV report.                                                                                                                                   |
+| `--clear-cache`               | Delete the cached results before the analysis.                                                                                                                            |
+| `--debug`                     | Print total time, time per stage, and the number of files, cached files and functions.                                                                                    |
+| `-h`, `--help`                | Show help.                                                                                                                                                                |
 
 With `groupByClass` enabled, sorting applies inside each table, and the order of the tables does not change.
 
 The exit code is 0 when the analysis runs, even if functions exceed the threshold.
 A file that cannot be read or parsed is reported on stderr, and the analysis continues with exit code 0.
-The exit code is 1 for wrong arguments, an invalid configuration or a path that does not exist.
+The exit code is 1 for wrong arguments, an invalid configuration, baseline or coverage report, or a path that does not exist.
+
+### `init`
+
+| Option                | Description                                                   |
+| --------------------- | ------------------------------------------------------------- |
+| `-p`, `--path <file>` | File to create. The default is `./tscca.json`.                |
+| `--silent`            | Write the default settings without asking.                    |
+| `-f`, `--force`       | Overwrite an existing file. Without it, `init` stops instead. |
+| `-h`, `--help`        | Show help.                                                    |
+
+`init` asks questions only when input and output are a terminal, and writes the default settings otherwise.
+An empty answer keeps the default.
+Ctrl-C or Ctrl-D stops `init` without writing a file.
+
+### Colour
 
 Colour is used on a terminal.
 A non-empty `NO_COLOR` turns it off.
@@ -122,6 +153,7 @@ This `tscca.json` shows all settings with their default values:
     "showUnderstandability": false,
     "showDetailedCognitiveMetrics": true,
     "groupByClass": true,
+    "cache": { "enabled": true, "directory": "./.tscca.cache" },
     "metrics": {
       "lineCount": { "threshold": 60, "scale": 25, "enabled": true },
       "argCount": { "threshold": 4, "scale": 1, "enabled": true },
@@ -150,7 +182,18 @@ Unknown keys are an error.
 | `showUnderstandability`             | Add the understandability column.                                                                 |
 | `showDetailedCognitiveMetrics`      | Show the columns for the single metrics.                                                          |
 | `groupByClass`                      | One table per class or module. If disabled, there is one table for all functions.                 |
+| `cache.enabled`                     | Reuse the results of unchanged files.                                                             |
+| `cache.directory`                   | Directory of the cache, relative to the current directory.                                        |
 | `metrics`                           | Threshold, scale and on/off switch of each metric in the score. The scale must be greater than 0. |
+
+### Cache
+
+tscca stores the measured values of each file and reuses them while the content of the file and the version of tscca stay the same.
+Files that cannot be parsed are not cached.
+`--clear-cache` deletes only the files that the cache wrote.
+
+Add `.tscca.cache/` to your `.gitignore`.
+Commit `.tscca/baseline/`, so that everyone compares with the same baseline.
 
 ### Exclude patterns
 
@@ -176,6 +219,83 @@ On a class, it leaves out all of its members.
 // @cca-ignore
 export function generated() {}
 ```
+
+## Baseline
+
+A baseline is a saved result that later runs compare with.
+
+```bash
+npx tscca analyse src --generate-baseline
+```
+
+This writes `.tscca/baseline/baseline-<date>_<time>.json` (UTC) after the report.
+It contains all analysed functions, also those below the threshold.
+It never replaces an existing file.
+Without `--baseline`, the next run compares with the latest file in that directory, judged by the date and time in the file name.
+
+After a change to the example above, `npx tscca analyse src --coverage-lcov lcov.info` prints:
+
+```txt
+Config: built-in
+Cache: enabled
+
+Found 1 file. Starting analysis.
+
+Auto-detected latest baseline file: baseline-2026-12-22_16-34-49.json
+
+Class: Checkout
+File: src/order.ts
+┌─────────────┬────────┬───────────┬─────────┬───────────┬──────────┬───────┬────────────┬───────────┬────────────┬──────────┐
+│ Method Name │ Lines  │ Arguments │ Returns │ Variables │ Property │ If    │ If Nesting │ Else      │ Cognitive  │ Line     │
+│             │        │           │         │           │ Accesses │       │ Level      │           │ Complexity │ Coverage │
+├─────────────┼────────┼───────────┼─────────┼───────────┼──────────┼───────┼────────────┼───────────┼────────────┼──────────┤
+│ total       │ 18 (0) │ 3 (0)     │ 1 (0)   │ 2 (0)     │ 3 (0)    │ 3 (0) │ 3 (1.099)  │ 2 (0.693) │ 1.792      │ 72.22%   │
+│             │        │           │         │           │          │       │ Δ +0.405   │           │ Δ +0.406   │          │
+└─────────────┴────────┴───────────┴─────────┴───────────┴──────────┴───────┴────────────┴───────────┴────────────┴──────────┘
+```
+
+A line with `Δ` shows the change of a value's weight or score since the baseline.
+Functions that the baseline does not know have no such line.
+Functions are matched by file path, class and name, and functions with the same name in one file are paired in source order.
+File paths are stored relative to the current directory, so run tscca from the same directory each time.
+
+With both `--baseline` and `--generate-baseline`, tscca compares first and then writes the new file.
+If some files cannot be analysed, the new baseline lacks their functions, and tscca warns about it.
+No baseline is written when no source files are found.
+A warning also appears when the baseline was made with other `metrics` settings.
+
+The format is described in [`schemas/baseline.json`](schemas/baseline.json).
+
+## Coverage
+
+With a coverage report, tscca adds a column with the share of covered lines of each function.
+It reads Clover, Cobertura and LCOV reports, and you can give only one of them per run.
+
+Create a report with your test runner:
+
+| Tool                | Command                                                                                               | Report               |
+| ------------------- | ----------------------------------------------------------------------------------------------------- | -------------------- |
+| Vitest              | `npx vitest run --coverage --coverage.reporter=lcov`                                                  | `coverage/lcov.info` |
+| Jest                | `npx jest --coverage --coverageReporters=lcov`                                                        | `coverage/lcov.info` |
+| c8                  | `npx c8 --reporter=lcov npm test`                                                                     | `coverage/lcov.info` |
+| nyc                 | `npx nyc --reporter=lcov npm test`                                                                    | `coverage/lcov.info` |
+| Node.js test runner | `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info` | `lcov.info`          |
+
+Vitest, Jest, c8 and nyc also write `clover` and `cobertura` reports when you name that reporter instead of `lcov`.
+
+```bash
+npx tscca analyse src --coverage-lcov coverage/lcov.info
+```
+
+A file of the report is matched by its path.
+Relative paths are resolved against the source directories that a Cobertura report names, and against the current directory.
+If no path is equal, for example because the report was made on another machine, tscca takes the entry whose path ends with the path of the analysed file.
+It does so only if exactly one entry fits, and ignores entries for files that exist at their own path.
+
+The coverage of a function is the share of its executable lines, from its first to its last line, that ran at least once.
+`N/A` means that the report does not know the file or has no executable line in the function.
+tscca warns when some analysed files are not in the report.
+If no function has a value, the column is left out.
 
 ## Score
 
@@ -277,16 +397,19 @@ effort     = difficulty * volume
   Such functions can score slightly higher than in PHP.
 - The configuration is JSON (`tscca.json`), not YAML.
 - File paths are printed relative to the current directory.
+- Baseline files have their own format and cannot be exchanged with the PHP version.
+- The latest baseline is chosen by the date and time in its name, not by the modification time of the file.
+- The cache recognises a file by its content, not by its modification time.
+- LCOV coverage reports are supported.
+- The coverage of a function is calculated from the lines in the report.
+- `init` writes the default settings of tscca, which list only functions above the threshold, while the `init` of the PHP version turns that filter off.
+  It also asks about understandability.
 - A file without a class is shown as a module table.
 
 Not ported yet:
 
 - report files (JSON, CSV, HTML and others) and custom reporters
 - churn analysis
-- baseline comparison
-- coverage data
-- result cache
-- the `init` command
 
 ## Development
 
