@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   type Dirent,
   lstatSync,
@@ -13,6 +12,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import type { MethodMetrics, RatedComplexity, RiskLevel, Scope } from './types.ts';
 import { METRIC_NAMES } from './types.ts';
+import { errorMessage, isObject, sha256 } from './util.ts';
 
 /** Raise when the shape or the meaning of an entry changes. */
 const FORMAT = 1;
@@ -62,7 +62,7 @@ export function openCache(directory: string, version: string): ResultCache {
       try {
         replaceFile(entryFile(source.path), JSON.stringify({ ...header(code), methods }));
       } catch (error) {
-        failure = error instanceof Error ? error.message : String(error);
+        failure = errorMessage(error);
       }
     },
     get failure() {
@@ -133,10 +133,6 @@ function removeIfEmpty(directory: string): void {
   }
 }
 
-function sha256(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
-}
-
 type StoredMethod = Omit<MethodMetrics, 'file'>;
 type Header = { format: number; version: string; hash: string };
 
@@ -189,8 +185,4 @@ function isRated(value: unknown): value is RatedComplexity {
 
 function hasNumbers(value: unknown, keys: readonly string[]): boolean {
   return isObject(value) && keys.every((key) => typeof value[key] === 'number');
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

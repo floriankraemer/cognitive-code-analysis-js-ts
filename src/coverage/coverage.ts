@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type CoverageReport, type LineHits, type ScoredMethod, UserError } from '../types.ts';
+import { errorMessage, hasCode } from '../util.ts';
 import { parseClover } from './clover.ts';
 import { parseCobertura } from './cobertura.ts';
 import { parseLcov } from './lcov.ts';
@@ -64,7 +65,7 @@ function readReport(path: string): string {
   try {
     return readFileSync(path, 'utf8');
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+    if (hasCode(error, 'ENOENT')) {
       throw new UserError(`Coverage file not found: ${path}`);
     }
     throw invalid(path, error);
@@ -72,6 +73,6 @@ function readReport(path: string): string {
 }
 
 function invalid(path: string, error: unknown): UserError {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorMessage(error);
   return new UserError(`Invalid coverage file ${path}: ${reason}`);
 }

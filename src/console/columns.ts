@@ -1,5 +1,6 @@
 import type { Config, HalsteadMetrics, MetricName, ScoredMethod } from '../types.ts';
 import { METRIC_NAMES } from '../types.ts';
+import { className } from '../util.ts';
 import type { Colors } from './colors.ts';
 import {
   formatCoverage,
@@ -35,7 +36,7 @@ export function buildColumns(config: Config, colors: Colors, hasCoverage = false
     {
       header: 'Class',
       visible: !config.groupByClass,
-      cell: ({ scope, file }) => (scope.kind === 'class' ? scope.name : file),
+      cell: ({ scope, file }) => className(scope) ?? file,
     },
     { header: 'Method Name', visible: true, cell: ({ method }) => method },
     ...METRIC_NAMES.map((name) => metricColumn(name, config, colors)),

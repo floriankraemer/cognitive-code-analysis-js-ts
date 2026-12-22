@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CacheConfig, Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
+import { className, errorMessage, isObject } from './util.ts';
 
 export const CONFIG_FILE = 'tscca.json';
 
@@ -50,7 +51,7 @@ export function loadConfig(
 }
 
 export function isExcluded(method: MethodMetrics, patterns: RegExp[]): boolean {
-  const owner = method.scope.kind === 'class' ? method.scope.name : method.file;
+  const owner = className(method.scope) ?? method.file;
   return patterns.some((pattern) => pattern.test(`${owner}::${method.method}`));
 }
 
@@ -67,7 +68,7 @@ function readJson(file: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new UserError(`Invalid JSON in config file ${file}: ${reason(error)}`);
+    throw new UserError(`Invalid JSON in config file ${file}: ${errorMessage(error)}`);
   }
 }
 
@@ -75,12 +76,8 @@ function readText(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    throw new UserError(`Cannot read config file ${file}: ${reason(error)}`);
+    throw new UserError(`Cannot read config file ${file}: ${errorMessage(error)}`);
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function parseConfig(json: unknown): Config {
@@ -168,10 +165,6 @@ function readObject(value: unknown, path: string, keys: readonly string[]): Json
     throw new UserError(`Invalid config: unknown key "${keyPath(path, unknownKey)}".`);
   }
   return value;
-}
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readString(value: unknown, path: string): string {

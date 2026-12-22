@@ -1,4 +1,5 @@
 import type { Config, ScoredMethod } from '../types.ts';
+import { className } from '../util.ts';
 import type { Colors } from './colors.ts';
 import { buildColumns, type Column } from './columns.ts';
 import { renderTable } from './table.ts';
@@ -38,12 +39,9 @@ function groupByScope(methods: ScoredMethod[]): Group[] {
     groups.set(key, [method]);
   }
   return [...groups.values()].sort(
-    ([a], [b]) => compare(className(a), className(b)) || compare(a.file, b.file),
+    ([a], [b]) =>
+      compare(className(a.scope) ?? '', className(b.scope) ?? '') || compare(a.file, b.file),
   );
-}
-
-function className({ scope }: ScoredMethod): string {
-  return scope.kind === 'class' ? scope.name : '';
 }
 
 function compare(a: string, b: string): number {

@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { round3 } from '../score.ts';
 import type { Config, Deltas, MetricCounts, MetricName, ScoredMethod } from '../types.ts';
 import { METRIC_NAMES } from '../types.ts';
+import { className, sha256 } from '../util.ts';
 
 export const BASELINE_VERSION = '1.0';
 
@@ -63,7 +63,7 @@ export function applyBaseline(methods: ScoredMethod[], baseline: Baseline): Scor
   }
   const deltas = new Map<ScoredMethod, Deltas>();
   for (const method of bySourceOrder(methods)) {
-    const key = identity(method.file, className(method), method.method);
+    const key = identity(method.file, className(method.scope) ?? null, method.method);
     const metric = previous.get(key)?.shift();
     if (metric) {
       deltas.set(method, deltasSince(method, metric));
@@ -84,23 +84,19 @@ function identity(file: string, owner: string | null, method: string): string {
   return JSON.stringify([file, owner, method]);
 }
 
-function className({ scope }: ScoredMethod): string | null {
-  return scope.kind === 'class' ? scope.name : null;
-}
-
 /** Only what changes the numbers is hashed, in a fixed order. */
 function configHash({ metrics }: Config): string {
   const canonical = METRIC_NAMES.map((name) => {
     const { threshold, scale, enabled } = metrics[name];
     return [name, threshold, scale, enabled];
   });
-  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+  return sha256(JSON.stringify(canonical));
 }
 
 function toBaselineMetric(method: ScoredMethod): BaselineMetric {
   return {
     file: method.file,
-    class: className(method),
+    class: className(method.scope) ?? null,
     method: method.method,
     line: method.line,
     ...method.counts,

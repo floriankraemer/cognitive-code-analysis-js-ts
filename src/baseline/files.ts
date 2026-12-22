@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { UserError } from '../types.ts';
+import { errorMessage, hasCode } from '../util.ts';
 import { BASELINE_VERSION, type Baseline } from './baseline.ts';
 import { describeProblems, isBaseline } from './validate.ts';
 
@@ -90,7 +91,7 @@ function readText(path: string): string {
     if (hasCode(error, 'ENOENT')) {
       throw new UserError(`Baseline file does not exist: ${path}`);
     }
-    throw new UserError(`Cannot read baseline file ${path}: ${reason(error)}`);
+    throw new UserError(`Cannot read baseline file ${path}: ${errorMessage(error)}`);
   }
 }
 
@@ -98,14 +99,6 @@ function parseJson(content: string, path: string): unknown {
   try {
     return JSON.parse(content);
   } catch (error) {
-    throw new UserError(`Invalid JSON in baseline file ${path}: ${reason(error)}`);
+    throw new UserError(`Invalid JSON in baseline file ${path}: ${errorMessage(error)}`);
   }
-}
-
-function hasCode(error: unknown, code: string): boolean {
-  return error instanceof Error && 'code' in error && error.code === code;
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

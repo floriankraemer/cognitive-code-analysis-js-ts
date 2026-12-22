@@ -5,6 +5,7 @@ import { serializeConfig } from './config-writer.ts';
 import { createColors } from './console/colors.ts';
 import type { Config } from './types.ts';
 import { UserError } from './types.ts';
+import { hasCode, isExpected } from './util.ts';
 
 export interface InitIo {
   cwd: string;
@@ -102,10 +103,6 @@ export async function runInit(options: InitOptions, io: InitIo): Promise<number>
   return 0;
 }
 
-function isExpected(error: unknown): error is Error {
-  return error instanceof UserError || (error instanceof Error && 'syscall' in error);
-}
-
 function alreadyExists(target: string): UserError {
   return new UserError(`Config file already exists at ${target}. Use --force to overwrite.`);
 }
@@ -185,10 +182,6 @@ function writeConfig(target: string, content: string, force: boolean): void {
     // Exclusive: a file that appeared while the questions were asked stays untouched.
     writeFileSync(target, content, { flag: force ? 'w' : 'wx' });
   } catch (error) {
-    throw isExisting(error) ? alreadyExists(target) : error;
+    throw hasCode(error, 'EEXIST') ? alreadyExists(target) : error;
   }
-}
-
-function isExisting(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'EEXIST';
 }

@@ -1,3 +1,4 @@
+import { isObject } from '../util.ts';
 import { BASELINE_VERSION, type Baseline, type BaselineMetric } from './baseline.ts';
 
 const MAX_PROBLEMS = 10;
@@ -9,10 +10,6 @@ interface Check {
 
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
-}
-
-function isObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 const text: Check = {
