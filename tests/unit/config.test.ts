@@ -32,6 +32,7 @@ describe('loadConfig', () => {
       showDetailedCognitiveMetrics: true,
       groupByClass: true,
       cache: { enabled: true, directory: './.tscca.cache' },
+      customReporters: { cognitive: {}, churn: {} },
     });
     assert.ok(Object.values(metrics).every((metric) => metric.enabled));
     assert.deepEqual(
@@ -101,6 +102,17 @@ describe('loadConfig', () => {
     });
   });
 
+  it('reads the custom reporters of both commands', (t) => {
+    const customReporters = { cognitive: { a: './a.ts' }, churn: { b: '../b.mjs' } };
+    assert.deepEqual(load(t, { cognitive: { customReporters } }).customReporters, customReporters);
+  });
+
+  it('keeps the other command empty when only one has custom reporters', (t) => {
+    const config = load(t, { cognitive: { customReporters: { churn: { b: 'b.ts' } } } });
+    assert.deepEqual(config.customReporters, { cognitive: {}, churn: { b: 'b.ts' } });
+  });
+
+  const reporters = (value: unknown) => ({ cognitive: { customReporters: value } });
   const cache = (value: unknown) => ({ cognitive: { cache: value } });
   const metrics = (value: unknown) => ({ cognitive: { metrics: value } });
   const invalid: [json: unknown, message: string][] = [
@@ -118,6 +130,15 @@ describe('loadConfig', () => {
       { cognitive: { excludeFilePatterns: ['a', '('] } },
       '"cognitive.excludeFilePatterns[1]" must be a valid regular expression',
     ],
+    [reporters([]), '"cognitive.customReporters" must be an object'],
+    [reporters({ other: {} }), 'unknown key "cognitive.customReporters.other"'],
+    [reporters({ churn: 'a.ts' }), '"cognitive.customReporters.churn" must be an object'],
+    [
+      reporters({ cognitive: { a: 1 } }),
+      '"cognitive.customReporters.cognitive.a" must be a string',
+    ],
+    [reporters({ churn: { a: ' ' } }), '"cognitive.customReporters.churn.a" must be a module path'],
+    [reporters({ churn: { a: '' } }), '"cognitive.customReporters.churn.a" must be a module path'],
     [cache(true), '"cognitive.cache" must be an object'],
     [cache({ path: 'x' }), 'unknown key "cognitive.cache.path"'],
     [cache({ enabled: 'yes' }), '"cognitive.cache.enabled" must be a boolean'],

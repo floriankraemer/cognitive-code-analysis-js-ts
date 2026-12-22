@@ -26,7 +26,14 @@ describe('help and version', () => {
       assert.equal(status, 0);
       assert.equal(stderr, '');
       assert.match(stdout, /^Usage: tscca <command> \[options\]\n/);
-      for (const text of ['analyse, analyze <path>...', 'init', '--help', '--version']) {
+      const listed = [
+        'analyse, analyze <path>...',
+        'churn <path>...',
+        'init',
+        '--help',
+        '--version',
+      ];
+      for (const text of listed) {
         assert.ok(stdout.includes(text), text);
       }
     });
@@ -42,12 +49,31 @@ describe('help and version', () => {
         '--sort-order',
         '--baseline',
         '--generate-baseline',
+        '--report-type',
+        '--report-file',
         '--coverage-clover',
         '--coverage-cobertura',
         '--coverage-lcov',
         '--clear-cache',
         '--debug',
         '--help',
+      ],
+    },
+    {
+      command: 'churn',
+      usage: 'Usage: tscca churn <path>... [options]\n',
+      options: [
+        '--config',
+        '--since',
+        '--report-type',
+        '--report-file',
+        '--coverage-clover',
+        '--coverage-cobertura',
+        '--coverage-lcov',
+        '--clear-cache',
+        '--debug',
+        '--help',
+        'svg-treemap',
       ],
     },
     {
@@ -104,6 +130,14 @@ describe('wrong usage fails with a message on stderr and no output', () => {
     { args: ['--debug', 'analyse'], message: `Unknown option '--debug'\n${HINT}` },
     { args: ['analyse'], message: `Missing path to analyse\n${ANALYSE_HINT}` },
     { args: ['analyse', ','], message: `Missing path to analyse\n${ANALYSE_HINT}` },
+    {
+      args: ['churn'],
+      message: 'Missing path to analyse\nRun "tscca churn --help" for usage.\n',
+    },
+    {
+      args: ['churn', 'src', '--sort-by', 'score'],
+      message: `Unknown option '--sort-by'\nRun "tscca churn --help" for usage.\n`,
+    },
     { args: ['analyse', '--nope'], message: `Unknown option '--nope'\n${ANALYSE_HINT}` },
     {
       args: ['init', '--nope'],

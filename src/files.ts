@@ -1,6 +1,8 @@
 import { type Dirent, readdirSync, type Stats, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileErrorReason } from './file-system.ts';
 import { UserError } from './types.ts';
+import { hasCode } from './util.ts';
 
 const SOURCE_FILE = /\.([mc]?[jt]s|[jt]sx)$/;
 const DECLARATION_FILE = /\.d\.[mc]?ts$/;
@@ -28,10 +30,7 @@ function forwardSlashes(path: string): string {
 
 function filesIn(path: string, cwd: string): string[] {
   const absolute = resolve(cwd, path);
-  const stats = statOrUndefined(absolute);
-  if (stats === undefined) {
-    throw new UserError(`Path does not exist: ${path}`);
-  }
+  const stats = statNamedPath(absolute, path);
   if (stats.isDirectory()) {
     return scanDirectory(absolute);
   }
@@ -41,10 +40,27 @@ function filesIn(path: string, cwd: string): string[] {
   return [absolute];
 }
 
+function statNamedPath(absolute: string, path: string): Stats {
+  try {
+    return statSync(absolute);
+  } catch (error) {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) {
+      throw new UserError(`Path does not exist: ${path}`);
+    }
+    throw new UserError(`Cannot read ${path}: ${fileErrorReason(error)}`);
+  }
+}
+
 function scanDirectory(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
-    filesAt(entry, join(directory, entry.name)),
-  );
+  return entriesOf(directory).flatMap((entry) => filesAt(entry, join(directory, entry.name)));
+}
+
+function entriesOf(directory: string): Dirent[] {
+  try {
+    return readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    throw new UserError(`Cannot read directory ${directory}: ${fileErrorReason(error)}`);
+  }
 }
 
 function filesAt(entry: Dirent, path: string): string[] {

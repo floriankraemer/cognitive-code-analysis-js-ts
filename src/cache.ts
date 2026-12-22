@@ -4,15 +4,14 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmdirSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { fileErrorReason, replaceFile } from './file-system.ts';
 import type { MethodMetrics, RatedComplexity, RiskLevel, Scope } from './types.ts';
 import { METRIC_NAMES } from './types.ts';
-import { errorMessage, isObject, sha256 } from './util.ts';
+import { isObject, sha256 } from './util.ts';
 
 /** Raise when the shape or the meaning of an entry changes. */
 const FORMAT = 1;
@@ -60,27 +59,17 @@ export function openCache(directory: string, version: string): ResultCache {
       }
       const methods = metrics.map(({ file: _, ...method }) => method);
       try {
-        replaceFile(entryFile(source.path), JSON.stringify({ ...header(code), methods }));
+        const file = entryFile(source.path);
+        mkdirSync(dirname(file), { recursive: true });
+        replaceFile(file, JSON.stringify({ ...header(code), methods }));
       } catch (error) {
-        failure = errorMessage(error);
+        failure = fileErrorReason(error);
       }
     },
     get failure() {
       return failure;
     },
   };
-}
-
-/** Writes through a temporary file, so that parallel runs never see half a file. */
-function replaceFile(file: string, content: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporary, content);
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
 }
 
 /**

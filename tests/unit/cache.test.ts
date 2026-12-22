@@ -116,7 +116,7 @@ describe('openCache', () => {
     const cache = openCache(join(directory, 'blocked'), '1');
     cache.set(source(directory), CODE, []);
     const { failure } = cache;
-    assert.match(failure ?? '', /ENOTDIR|EEXIST/);
+    assert.match(failure ?? '', /a part of the path is a file|a file is in the way/);
     cache.set({ path: '/other', displayPath: 'o' }, CODE, []);
     assert.equal(cache.failure, failure);
     assert.equal(cache.get(source(directory), CODE), undefined);
@@ -126,7 +126,7 @@ describe('openCache', () => {
     const directory = tempDir(t);
     const cache = openCache(directory, '1');
     restricted(directory, 0o500, () => cache.set(source(directory), CODE, []));
-    assert.match(cache.failure ?? '', /EACCES/);
+    assert.equal(cache.failure, 'permission denied');
   });
 
   it('does nothing when disabled', () => {

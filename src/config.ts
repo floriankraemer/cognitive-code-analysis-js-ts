@@ -1,6 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { CacheConfig, Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
+import { fileErrorReason } from './file-system.ts';
+import type {
+  CacheConfig,
+  Config,
+  CustomReporters,
+  MethodMetrics,
+  MetricConfig,
+  MetricName,
+} from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
 import { className, errorMessage, isObject } from './util.ts';
 
@@ -26,6 +34,7 @@ export function defaultConfig(): Config {
     showDetailedCognitiveMetrics: true,
     groupByClass: true,
     cache: { enabled: true, directory: './.tscca.cache' },
+    customReporters: { cognitive: {}, churn: {} },
     metrics: {
       lineCount: metric(60, 25),
       argCount: metric(4, 1),
@@ -76,7 +85,7 @@ function readText(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    throw new UserError(`Cannot read config file ${file}: ${errorMessage(error)}`);
+    throw new UserError(`Cannot read config file ${file}: ${fileErrorReason(error)}`);
   }
 }
 
@@ -102,6 +111,7 @@ function readCognitive(value: unknown, path: string): Config {
     showDetailedCognitiveMetrics: get('showDetailedCognitiveMetrics', readBoolean),
     groupByClass: get('groupByClass', readBoolean),
     cache: get('cache', readCache),
+    customReporters: get('customReporters', readCustomReporters),
     metrics: get('metrics', readMetrics),
   };
 }
@@ -116,11 +126,34 @@ function readCache(value: unknown, path: string): CacheConfig {
 }
 
 function readDirectory(value: unknown, path: string): string {
-  const directory = readString(value, path);
-  if (directory.trim() === '') {
-    throw invalid(path, 'a directory path');
+  return readFilled(value, path, 'a directory path');
+}
+
+function readCustomReporters(value: unknown, path: string): CustomReporters {
+  const object = readObject(value, path, ['cognitive', 'churn']);
+  return {
+    cognitive: field(object, path, 'cognitive', readModules, {}),
+    churn: field(object, path, 'churn', readModules, {}),
+  };
+}
+
+function readModules(value: unknown, path: string): Record<string, string> {
+  if (!isObject(value)) {
+    throw invalid(path, 'an object');
   }
-  return directory;
+  const modules = Object.entries(value).map(([type, module]) => [
+    type,
+    readFilled(module, keyPath(path, type), 'a module path'),
+  ]);
+  return Object.fromEntries(modules);
+}
+
+function readFilled(value: unknown, path: string, expected: string): string {
+  const text = readString(value, path);
+  if (text.trim() === '') {
+    throw invalid(path, expected);
+  }
+  return text;
 }
 
 function readMetrics(value: unknown, path: string): Record<MetricName, MetricConfig> {

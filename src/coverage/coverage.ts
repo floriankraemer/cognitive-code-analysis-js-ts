@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { fileErrorReason } from '../file-system.ts';
 import { type CoverageReport, type LineHits, type ScoredMethod, UserError } from '../types.ts';
-import { errorMessage, hasCode } from '../util.ts';
+import { hasCode } from '../util.ts';
 import { parseClover } from './clover.ts';
 import { parseCobertura } from './cobertura.ts';
 import { parseLcov } from './lcov.ts';
@@ -28,7 +29,7 @@ export function applyCoverage(
   const find = lineFinder(report, cwd);
   return methods.map((method) => {
     const lines = find(method.file);
-    const coverage = lines && coveredShare(lines, method.line, method.endLine);
+    const coverage = lines && coveredShare(lines, [method]);
     return coverage === undefined ? method : { ...method, coverage };
   });
 }
@@ -52,15 +53,37 @@ export function coverageWarning(
   return `Coverage report ${path} matched ${share} ${files.length} analysed files.`;
 }
 
-function coveredShare(lines: LineHits, first: number, last: number): number | undefined {
-  let executable = 0;
-  let covered = 0;
+type LineRange = Pick<ScoredMethod, 'line' | 'endLine'>;
+
+/** The covered share of several functions of one file; undefined when the report knows none. */
+export function coverageLookup(
+  report: CoverageReport,
+  cwd: string,
+): (file: string, ranges: readonly LineRange[]) => number | undefined {
+  const find = lineFinder(report, cwd);
+  return (file, ranges) => {
+    const lines = find(file);
+    return lines && coveredShare(lines, ranges);
+  };
+}
+
+/** A line that several ranges share, as with nested functions, counts once. */
+function coveredShare(lines: LineHits, ranges: readonly LineRange[]): number | undefined {
+  const hits = ranges.flatMap(({ line, endLine }) => executableLines(lines, line, endLine));
+  const unique = new Map(hits);
+  const covered = [...unique.values()].filter((count) => count > 0).length;
+  return unique.size === 0 ? undefined : covered / unique.size;
+}
+
+function executableLines(lines: LineHits, first: number, last: number): [number, number][] {
+  const found: [number, number][] = [];
   for (let line = first; line <= last; line += 1) {
     const hits = lines.get(line);
-    executable += hits === undefined ? 0 : 1;
-    covered += hits ? 1 : 0;
+    if (hits !== undefined) {
+      found.push([line, hits]);
+    }
   }
-  return executable === 0 ? undefined : covered / executable;
+  return found;
 }
 
 function readReport(path: string): string {
@@ -75,6 +98,6 @@ function readReport(path: string): string {
 }
 
 function invalid(path: string, error: unknown): UserError {
-  const reason = errorMessage(error);
+  const reason = fileErrorReason(error);
   return new UserError(`Invalid coverage file ${path}: ${reason}`);
 }

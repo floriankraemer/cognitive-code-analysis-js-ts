@@ -173,7 +173,10 @@ describe('loadCoverage', () => {
   });
 
   it('reports an unreadable path', (t) => {
-    assert.throws(() => loadCoverage(tempDir(t), 'lcov'), /Invalid coverage file .*EISDIR/);
+    assert.throws(
+      () => loadCoverage(tempDir(t), 'lcov'),
+      /Invalid coverage file .*: it is a directory, not a file$/,
+    );
   });
 });
 

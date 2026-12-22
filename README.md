@@ -82,6 +82,7 @@ By default, only functions with a score above the threshold are listed.
 
 ```bash
 tscca analyse <path>... [options]
+tscca churn <path>... [options]
 tscca init [options]
 ```
 
@@ -105,6 +106,8 @@ It does not skip build output such as `dist`, so analyse your source directory o
 | `--sort-order <order>`        | `asc` (default) or `desc`.                                                                                                                                                |
 | `-b`, `--baseline <file>`     | Compare with this [baseline](#baseline). The default is the latest file in `.tscca/baseline`.                                                                             |
 | `-g`, `--generate-baseline`   | Write the results as a new baseline.                                                                                                                                      |
+| `-r`, `--report-type <type>`  | Write a [report](#reports) of this type instead of the table.                                                                                                             |
+| `-f`, `--report-file <file>`  | The file for the report. Needed with `--report-type`, and the other way round.                                                                                            |
 | `--coverage-clover <file>`    | Show [line coverage](#coverage) from a Clover report.                                                                                                                     |
 | `--coverage-cobertura <file>` | Show line coverage from a Cobertura report.                                                                                                                               |
 | `--coverage-lcov <file>`      | Show line coverage from an LCOV report.                                                                                                                                   |
@@ -117,6 +120,12 @@ With `groupByClass` enabled, sorting applies inside each table, and the order of
 The exit code is 0 when the analysis runs, even if functions exceed the threshold.
 A file that cannot be read or parsed is reported on stderr, and the analysis continues with exit code 0.
 The exit code is 1 for wrong arguments, an invalid configuration, baseline or coverage report, or a path that does not exist.
+It is also 1 when a report cannot be written or a custom reporter fails.
+
+### `churn`
+
+`tscca churn` takes the same paths as `analyse`.
+[Churn](#churn) describes its options and results.
 
 ### `init`
 
@@ -154,6 +163,7 @@ This `tscca.json` shows all settings with their default values:
     "showDetailedCognitiveMetrics": true,
     "groupByClass": true,
     "cache": { "enabled": true, "directory": "./.tscca.cache" },
+    "customReporters": { "cognitive": {}, "churn": {} },
     "metrics": {
       "lineCount": { "threshold": 60, "scale": 25, "enabled": true },
       "argCount": { "threshold": 4, "scale": 1, "enabled": true },
@@ -184,6 +194,7 @@ Unknown keys are an error.
 | `groupByClass`                      | One table per class or module. If disabled, there is one table for all functions.                 |
 | `cache.enabled`                     | Reuse the results of unchanged files.                                                             |
 | `cache.directory`                   | Directory of the cache, relative to the current directory.                                        |
+| `customReporters`                   | Your own [report types](#custom-reporters), for `analyse` (`cognitive`) and `churn`.              |
 | `metrics`                           | Threshold, scale and on/off switch of each metric in the score. The scale must be greater than 0. |
 
 ### Cache
@@ -297,6 +308,428 @@ The coverage of a function is the share of its executable lines, from its first 
 tscca warns when some analysed files are not in the report.
 If no function has a value, the column is left out.
 
+## Reports
+
+A report is a file with the results, for people or for other tools.
+Give both `--report-type` and `--report-file`:
+
+```bash
+npx tscca analyse src --report-type json --report-file report.json
+```
+
+| Type                 | Use                                                  | Functions in the report         |
+| -------------------- | ---------------------------------------------------- | ------------------------------- |
+| `json`               | Read the results with your own scripts.              | All                             |
+| `csv`                | Open the results in a spreadsheet.                   | All                             |
+| `html`               | Read the results in a browser. One file, no scripts. | As in the console               |
+| `markdown`           | Post the results in a pull request or a job summary. | As in the console               |
+| `checkstyle`         | Tools that read Checkstyle XML.                      | Above the threshold             |
+| `junit`              | Test result views of CI systems.                     | All, failed above the threshold |
+| `sarif`              | GitHub code scanning and other SARIF viewers.        | Above the threshold             |
+| `gitlab-codequality` | GitLab Code Quality.                                 | Above the threshold             |
+| `github-actions`     | Annotations in GitHub Actions.                       | Above the threshold             |
+
+"As in the console" means that `showOnlyMethodsExceedingThreshold` applies.
+The order follows `--sort-by`, and the values contain the [baseline](#baseline) changes and the [coverage](#coverage) when you use them.
+
+`checkstyle`, `sarif` and `github-actions` rate a function as `warning`, and as `error` from twice the threshold on.
+`gitlab-codequality` uses `minor`, `major` from 1.5 times the threshold, `critical` from 2 times and `blocker` from 3 times.
+
+### What the console shows
+
+With a report, tscca does not print the table.
+It still prints the header, parse errors, warnings and baseline messages, and then the path of the report:
+
+```txt
+Config: built-in
+Cache: enabled
+
+Found 2 files. Starting analysis.
+
+Report written to report.json
+```
+
+The directory of the report file must exist.
+An existing file is replaced.
+tscca checks the type and the file before the analysis starts.
+If the content cannot be created, the file stays as it was.
+If no source files are found, tscca writes an empty report that is still valid, because CI steps expect the file.
+
+### JSON
+
+The report of `analyse` is an object with `createdAt`, `version`, `scoreThreshold` and a flat list `functions`.
+One entry, with some values left out here:
+
+```json
+{
+  "file": "src/order.ts",
+  "class": "Checkout",
+  "method": "total",
+  "line": 8,
+  "endLine": 22,
+  "score": 1.386,
+  "counts": { "lineCount": 15, "argCount": 3 },
+  "weights": { "lineCount": 0, "argCount": 0 },
+  "cyclomatic": { "complexity": 6, "riskLevel": "medium" },
+  "halstead": { "volume": 125.815, "difficulty": 7.813, "effort": 982.929 },
+  "understandability": { "complexity": 9, "riskLevel": "medium" },
+  "coverage": null,
+  "deltas": null
+}
+```
+
+`class` is `null` for a function outside of a class.
+`coverage` is a share from 0 to 1, or `null`.
+`deltas` is `null` without a baseline value, and otherwise has `score`, `cyclomatic`, `understandability`, `halstead` and `weights`.
+
+The report of `churn` is an object with `createdAt`, `version` and a list `entries`:
+
+```json
+{
+  "file": "src/order.ts",
+  "class": "Checkout",
+  "score": 1.386,
+  "timesChanged": 12,
+  "churn": 16.632,
+  "coverage": 0.867,
+  "riskChurn": 2.218,
+  "riskLevel": "low"
+}
+```
+
+`coverage`, `riskChurn` and `riskLevel` are `null` without a coverage report.
+
+### CSV
+
+The files use commas, have a header line, and quote cells that contain a comma, a quote or a line break.
+The `Class` column holds the file path for functions outside of classes.
+Coverage is a share from 0 to 1, and a value that is not known is an empty cell.
+Names are written as they are in the code, so do not open a CSV file of untrusted code in a spreadsheet that runs formulas.
+
+## Churn
+
+Churn shows where complex code changes often, which is usually the best place to start refactoring.
+
+```bash
+npx tscca churn src
+npx tscca churn src --coverage-lcov coverage/lcov.info
+```
+
+The second command prints, for example:
+
+```txt
+Config: built-in
+Cache: enabled
+
+Found 3 files. Starting analysis.
+
+┌───────────┬──────────────────┬───────┬────────┬────────────┬───────────────┬──────────┬────────────┐
+│ Class     │ File             │ Score │ Churn  │ Risk Churn │ Times Changed │ Coverage │ Risk Level │
+├───────────┼──────────────────┼───────┼────────┼────────────┼───────────────┼──────────┼────────────┤
+│ Checkout  │ src/order.ts     │ 1.386 │ 16.632 │ 2.218      │ 12            │ 86.67%   │ LOW        │
+│ Paginator │ src/paginator.ts │ 2.662 │ 10.648 │ 10.648     │ 4             │ 0.00%    │ MEDIUM     │
+└───────────┴──────────────────┴───────┴────────┴────────────┴───────────────┴──────────┴────────────┘
+```
+
+Without a coverage report, the columns `Risk Churn`, `Coverage` and `Risk Level` are missing.
+
+### How it is calculated
+
+- `Score` is the sum of the cognitive complexity scores of the functions.
+- `Times Changed` is the number of commits since `--since` that changed the file.
+  Merge commits are not counted.
+  A renamed file starts again at its new name, and uncommitted changes and untracked files count 0.
+- `Churn` is `Times Changed` × `Score`.
+- `Risk Churn` is `Churn` × (1 − coverage).
+  Code that the coverage report does not know counts as not covered.
+
+The risk level uses `Churn` and coverage:
+
+| Level      | Churn        | Coverage  |
+| ---------- | ------------ | --------- |
+| `CRITICAL` | more than 30 | below 50% |
+| `HIGH`     | more than 20 | below 70% |
+| `MEDIUM`   | more than 10 | below 80% |
+| `LOW`      | all other    |           |
+
+### Classes and modules
+
+Each class is one entry.
+The functions of a file that are outside of classes are one more entry, a module, shown as `(module)`.
+git counts changes per file, so all entries of one file have the same `Times Changed`.
+
+The table and the Markdown report leave out entries with a churn of 0.
+The JSON, CSV and HTML reports contain all entries, and the SVG treemap shows those with churn.
+
+### Options
+
+| Option                        | Description                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `-c`, `--config <file>`       | Configuration file, as for `analyse`. `excludeFilePatterns` and `excludePatterns` apply.                  |
+| `-s`, `--since <date>`        | Count commits since this date, as `YYYY-MM-DD` or a phrase such as `"6 months ago"`. Default: 2000-01-01. |
+| `-r`, `--report-type <type>`  | `json`, `csv`, `html`, `markdown`, `svg-treemap` or a custom type.                                        |
+| `-f`, `--report-file <file>`  | The file for the report.                                                                                  |
+| `--coverage-clover <file>`    | Add coverage and risk from a Clover report.                                                               |
+| `--coverage-cobertura <file>` | Add coverage and risk from a Cobertura report.                                                            |
+| `--coverage-lcov <file>`      | Add coverage and risk from an LCOV report.                                                                |
+| `--clear-cache`               | Delete the cached results before the analysis.                                                            |
+| `--debug`                     | Print timings and counts.                                                                                 |
+| `-h`, `--help`                | Show help.                                                                                                |
+
+Churn needs git and the history of the repository.
+In a shallow clone the counts are too low, and tscca warns about it.
+In CI, fetch the full history, for example with `fetch-depth: 0`.
+
+## Custom reporters
+
+A custom reporter is a module of your own that creates the content of a report.
+Name it in the configuration, under `cognitive` for `analyse` or under `churn`:
+
+```json
+{
+  "cognitive": {
+    "customReporters": {
+      "cognitive": { "worst": "./tools/worst.ts" }
+    }
+  }
+}
+```
+
+```bash
+npx tscca analyse src --report-type worst --report-file worst.txt
+```
+
+The path of the module is relative to the configuration file.
+A custom type must not have the name of a built-in type.
+The module is loaded only when you ask for its type.
+
+**Security: tscca executes the configured module with your permissions.**
+Check the configuration of code that you do not trust, for example in a pull request from a fork, before you run tscca with a custom type.
+
+The default export is a function that gets the items and a context, and returns a string or a promise of a string:
+
+```ts
+type Reporter<Item> = (items: readonly Item[], context: ReportContext) => string | Promise<string>;
+
+interface ReportContext {
+  config: object; // the settings of the configuration, with the defaults filled in
+  version: string; // version of tscca
+  createdAt: Date;
+}
+
+type Scope = { kind: 'class'; name: string } | { kind: 'module' };
+
+// The items of `analyse`
+interface ScoredMethod {
+  file: string;
+  scope: Scope;
+  method: string;
+  line: number;
+  endLine: number;
+  counts: Record<MetricName, number>;
+  weights: Record<MetricName, number>;
+  score: number;
+  cyclomatic: { complexity: number; riskLevel: RiskLevel };
+  halstead: { volume: number; difficulty: number; effort: number };
+  understandability: { complexity: number; riskLevel: RiskLevel };
+  coverage?: number; // 0 to 1
+  deltas?: {
+    score: number;
+    cyclomatic: number;
+    understandability: number;
+    halstead: { volume: number; difficulty: number; effort: number };
+    weights: Record<MetricName, number>;
+  };
+}
+
+// The items of `churn`
+interface ChurnMetrics {
+  file: string;
+  scope: Scope;
+  score: number;
+  timesChanged: number;
+  churn: number;
+  risk?: { coverage: number; churn: number; level: 'low' | 'medium' | 'high' | 'critical' };
+}
+
+type RiskLevel = 'low' | 'medium' | 'high' | 'very_high';
+```
+
+`MetricName` is one of the keys of `metrics` in the [configuration](#configuration), such as `lineCount`.
+`analyse` passes all functions after sorting, so apply `scoreThreshold` yourself.
+`churn` passes all classes and modules, highest churn first.
+
+This is `tools/worst.ts`, which lists the ten most complex functions:
+
+```ts
+interface Item {
+  file: string;
+  scope: { kind: 'class'; name: string } | { kind: 'module' };
+  method: string;
+  line: number;
+  score: number;
+}
+
+interface Context {
+  config: { scoreThreshold: number };
+  version: string;
+  createdAt: Date;
+}
+
+export default function worstFunctions(items: readonly Item[], context: Context): string {
+  const { scoreThreshold } = context.config;
+  const rows = items
+    .filter((item) => item.score > scoreThreshold)
+    .toSorted((a, b) => b.score - a.score)
+    .slice(0, 10)
+    .map((item) => {
+      const name = item.scope.kind === 'class' ? `${item.scope.name}.${item.method}` : item.method;
+      return `${item.score}\t${name}\t${item.file}:${item.line}`;
+    });
+  return [`Functions above ${scoreThreshold}:`, ...rows, ''].join('\n');
+}
+```
+
+For the example in [Quick start](#quick-start), `worst.txt` contains:
+
+```txt
+Functions above 0.5:
+1.386	Checkout.total	src/order.ts:8
+```
+
+The module can be a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file.
+Node.js runs TypeScript by removing the types, so enums, namespaces with code, parameter properties and `tsconfig.json` path aliases do not work.
+Import types with `import type`.
+
+## CI integration
+
+tscca always exits with 0 when functions exceed the threshold.
+To fail a job, check a report, as in the first example.
+
+### GitHub Actions
+
+This workflow shows annotations, uploads the results to code scanning and writes a job summary.
+Replace `<version>` with a [release](https://github.com/floriankraemer/cognitive-code-analysis-js-ts/releases) of tscca.
+
+```yaml
+name: Cognitive complexity
+
+on: pull_request
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  tscca:
+    runs-on: ubuntu-latest
+    env:
+      TSCCA_VERSION: "<version>"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install tscca
+        run: npm install --no-save "https://github.com/floriankraemer/cognitive-code-analysis-js-ts/releases/download/$TSCCA_VERSION/tscca-$TSCCA_VERSION.tgz"
+
+      - name: Annotations
+        run: |
+          npx tscca analyse src --report-type github-actions --report-file annotations.txt
+          cat annotations.txt
+
+      - name: SARIF report
+        run: npx tscca analyse src --report-type sarif --report-file tscca.sarif
+
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: tscca.sarif
+
+      - name: Job summary
+        run: |
+          npx tscca analyse src --report-type markdown --report-file tscca.md
+          cat tscca.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Optional: fails the job when a function exceeds the threshold.
+      - name: Check the threshold
+        run: test ! -s annotations.txt
+```
+
+GitHub shows only a limited number of annotations per step.
+Code scanning is free for public repositories and needs GitHub Code Security for private ones.
+
+To post the Markdown report as a comment instead, add `pull-requests: write` to the permissions and this step.
+It does not work for pull requests from forks, whose token cannot write.
+
+```yaml
+- name: Comment on the pull request
+  env:
+    GH_TOKEN: ${{ github.token }}
+    PR: ${{ github.event.pull_request.number }}
+  run: gh pr comment "$PR" --body-file tscca.md
+```
+
+### Only changed files
+
+Fetch the history with `fetch-depth: 0` in the checkout step, and pass the changed files to tscca:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+
+# ... set up Node and install tscca as above
+
+- name: Analyse the changed files
+  env:
+    BASE: ${{ github.base_ref }}
+  run: |
+    mapfile -d '' files < <(git diff -z --name-only --diff-filter=d "origin/$BASE...HEAD" -- \
+      '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs')
+    if (( ${#files[@]} == 0 )); then exit 0; fi
+    npx tscca analyse --report-type github-actions --report-file annotations.txt -- "${files[@]}"
+    cat annotations.txt
+```
+
+The array keeps paths with spaces in one piece, and `--` keeps a path that starts with `-` from being read as an option.
+tscca splits each argument at commas, so a file with a comma in its name does not work this way.
+
+### Churn in CI
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+
+# ... set up Node and install tscca as above
+
+- run: npx tscca churn src --report-type html --report-file churn.html
+
+- uses: actions/upload-artifact@v7
+  with:
+    name: churn
+    path: churn.html
+```
+
+### GitLab Code Quality
+
+```yaml
+code_quality:
+  image: node:24
+  variables:
+    TSCCA_VERSION: "<version>"
+  script:
+    - npm install --no-save "https://github.com/floriankraemer/cognitive-code-analysis-js-ts/releases/download/$TSCCA_VERSION/tscca-$TSCCA_VERSION.tgz"
+    - npx tscca analyse src --report-type gitlab-codequality --report-file gl-code-quality-report.json
+  artifacts:
+    reports:
+      codequality: gl-code-quality-report.json
+```
+
+For `churn` in GitLab CI, set the variable `GIT_DEPTH: 0`.
+
 ## Score
 
 For each enabled metric whose value is above its threshold, the weight is:
@@ -405,11 +838,16 @@ effort     = difficulty * volume
 - `init` writes the default settings of tscca, which list only functions above the threshold, while the `init` of the PHP version turns that filter off.
   It also asks about understandability.
 - A file without a class is shown as a module table.
+- Reports have their own layouts, and the JSON report is a flat list of functions.
+- Custom reporters are JavaScript or TypeScript modules that export one function.
+- `churn` has no `--vcs` option, because only git is supported.
+  It also reads LCOV coverage reports, and it has module entries for functions outside of classes.
 
-Not ported yet:
+Not ported on purpose:
 
-- report files (JSON, CSV, HTML and others) and custom reporters
-- churn analysis
+- the performance settings of the PHP version
+- `csvAppendIfCountColumns`
+- `skipHiddenMetrics`, because calculating the hidden metrics takes no measurable time in tscca
 
 ## Development
 

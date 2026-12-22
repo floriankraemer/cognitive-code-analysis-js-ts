@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { CONFIG_FILE, defaultConfig } from './config.ts';
 import { serializeConfig } from './config-writer.ts';
 import { createColors } from './console/colors.ts';
+import { fileErrorReason } from './file-system.ts';
 import type { Config } from './types.ts';
 import { UserError } from './types.ts';
 import { hasCode, isExpected } from './util.ts';
@@ -187,11 +188,26 @@ function parseBoolean(answer: string, fallback: boolean): boolean | string {
 }
 
 function writeConfig(target: string, content: string, force: boolean): void {
-  mkdirSync(dirname(target), { recursive: true });
+  createDirectory(target);
   try {
     // Exclusive: a file that appeared while the questions were asked stays untouched.
     writeFileSync(target, content, { flag: force ? 'w' : 'wx' });
   } catch (error) {
-    throw hasCode(error, 'EEXIST') ? alreadyExists(target) : error;
+    throw hasCode(error, 'EEXIST') ? alreadyExists(target) : cannotCreate(target, error);
   }
+}
+
+function createDirectory(target: string): void {
+  try {
+    mkdirSync(dirname(target), { recursive: true });
+  } catch (error) {
+    throw cannotCreate(target, error);
+  }
+}
+
+function cannotCreate(target: string, error: unknown): unknown {
+  if (!isExpected(error)) {
+    return error;
+  }
+  return new UserError(`Cannot create the config file ${target}: ${fileErrorReason(error)}.`);
 }

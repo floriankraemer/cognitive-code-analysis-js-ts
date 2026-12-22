@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileErrorReason } from '../file-system.ts';
 import { UserError } from '../types.ts';
 import { errorMessage, hasCode } from '../util.ts';
 import { BASELINE_VERSION, type Baseline } from './baseline.ts';
@@ -91,7 +92,7 @@ function readText(path: string): string {
     if (hasCode(error, 'ENOENT')) {
       throw new UserError(`Baseline file does not exist: ${path}`);
     }
-    throw new UserError(`Cannot read baseline file ${path}: ${errorMessage(error)}`);
+    throw new UserError(`Cannot read baseline file ${path}: ${fileErrorReason(error)}`);
   }
 }
 
