@@ -1,0 +1,168 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tscca baseline",
+  "description": "A saved analysis result that later runs compare with.",
+  "type": "object",
+  "required": ["version", "createdAt", "configHash", "metrics"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "createdAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$"
+    },
+    "configHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the metrics configuration"
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/metric"
+      }
+    }
+  },
+  "definitions": {
+    "metric": {
+      "type": "object",
+      "required": [
+        "file",
+        "class",
+        "method",
+        "line",
+        "lineCount",
+        "argCount",
+        "returnCount",
+        "variableCount",
+        "propertyCallCount",
+        "ifCount",
+        "ifNestingLevel",
+        "elseCount",
+        "lineCountWeight",
+        "argCountWeight",
+        "returnCountWeight",
+        "variableCountWeight",
+        "propertyCallCountWeight",
+        "ifCountWeight",
+        "ifNestingLevelWeight",
+        "elseCountWeight",
+        "score",
+        "cyclomaticComplexity",
+        "halsteadVolume",
+        "halsteadDifficulty",
+        "halsteadEffort",
+        "understandability"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "class": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lineCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "argCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "returnCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "variableCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "propertyCallCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ifCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ifNestingLevel": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elseCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lineCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "argCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "returnCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "variableCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "propertyCallCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ifCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ifNestingLevelWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "elseCountWeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cyclomaticComplexity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "halsteadVolume": {
+          "type": "number",
+          "minimum": 0
+        },
+        "halsteadDifficulty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "halsteadEffort": {
+          "type": "number",
+          "minimum": 0
+        },
+        "understandability": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
