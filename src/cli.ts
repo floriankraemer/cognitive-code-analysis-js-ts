@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { analyseCommand } from './commands/analyse.ts';
+import { churnCommand } from './commands/churn.ts';
 import { type Io, parseCommandLine, usageError } from './commands/command.ts';
 import { initCommand } from './commands/init.ts';
 import { isExpected } from './util.ts';
@@ -11,6 +12,7 @@ type Command = (args: string[], io: Io, version: string) => number | Promise<num
 const COMMANDS = new Map<string, Command>([
   ['analyse', analyseCommand],
   ['analyze', analyseCommand],
+  ['churn', churnCommand],
   ['init', initCommand],
 ]);
 
@@ -20,6 +22,7 @@ Cognitive code analysis for TypeScript and JavaScript.
 
 Commands:
   analyse, analyze <path>...  Analyse the functions and print the metrics
+  churn <path>...             Rank the code that is complex and changes often
   init                        Create a configuration file
 
 Options:

@@ -34,3 +34,8 @@ output="$(npx --no-install tscca analyse sample.ts)"
 echo "$output"
 grep -q 'sample ' <<<"$output"
 grep -q '1.099' <<<"$output"
+
+npx --no-install tscca analyse sample.ts --report-type json --report-file report.json
+grep -q '"method": "sample"' report.json
+help="$(npx --no-install tscca churn --help)"
+grep -q '^Usage: tscca churn' <<<"$help"
