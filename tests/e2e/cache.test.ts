@@ -102,7 +102,7 @@ describe('cache', () => {
     const { stdout, stderr } = analyse(directory);
 
     assert.equal(stdout, report);
-    assert.match(stderr, /^Warning: The cache could not be written: EACCES.+\n$/);
+    assert.match(stderr, /^Warning: The cache could not be written: permission denied\n$/);
   });
 
   test('a file that cannot be parsed is reported on every run', (t) => {

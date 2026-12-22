@@ -98,7 +98,8 @@ describe('init without questions', () => {
     const { status, stdout, stderr } = tscca(['init', '--path', 'file/tscca.json'], directory);
 
     assert.deepEqual({ status, stdout }, { status: 1, stdout: '' });
-    assert.match(stderr, /^E[A-Z]+: .+\n$/);
+    const file = join(directory, 'file/tscca.json');
+    assert.equal(stderr, `Cannot create the config file ${file}: a file is in the way.\n`);
   });
 
   test('analyse accepts the written file and reports the same as without it', (t) => {
