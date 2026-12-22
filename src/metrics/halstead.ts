@@ -62,7 +62,8 @@ function isVariableName(node: Node, parent: Node): boolean {
       return parent.label !== node;
     case 'CallExpression':
     case 'OptionalCallExpression':
-      // A function name, like a method name, is not a variable (PHP parity).
+    case 'NewExpression':
+      // A function or class name, like a method name, is not a variable (PHP parity).
       return parent.callee !== node;
     case 'PrivateName':
     case 'MetaProperty':
