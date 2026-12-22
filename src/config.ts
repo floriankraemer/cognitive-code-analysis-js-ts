@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { CacheConfig, Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
 
-const CONFIG_FILE = 'tscca.json';
+export const CONFIG_FILE = 'tscca.json';
 
 type JsonObject = Record<string, unknown>;
 type Reader<T> = (value: unknown, path: string) => T;
