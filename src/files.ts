@@ -6,13 +6,12 @@ const SOURCE_FILE = /\.([mc]?[jt]s|[jt]sx)$/;
 const DECLARATION_FILE = /\.d\.[mc]?ts$/;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
 
-/** Returns absolute paths; `exclude` is matched against each path as reached from the given one. */
-export function findSourceFiles(paths: string[], exclude: RegExp[]): string[] {
+/** Returns absolute paths; `exclude` is matched against each path as displayed relative to `cwd`. */
+export function findSourceFiles(paths: string[], exclude: RegExp[], cwd: string): string[] {
   const found = paths
-    .flatMap(filesIn)
+    .flatMap((path) => filesIn(path, cwd))
     .filter((file) => !DECLARATION_FILE.test(file))
-    .filter((file) => !exclude.some((pattern) => pattern.test(forwardSlashes(file))))
-    .map((file) => resolve(file));
+    .filter((file) => !exclude.some((pattern) => pattern.test(displayPath(file, cwd))));
   return [...new Set(found)].sort();
 }
 
@@ -27,18 +26,19 @@ function forwardSlashes(path: string): string {
   return path.replaceAll(sep, '/');
 }
 
-function filesIn(path: string): string[] {
-  const stats = statOrUndefined(path);
+function filesIn(path: string, cwd: string): string[] {
+  const absolute = resolve(cwd, path);
+  const stats = statOrUndefined(absolute);
   if (stats === undefined) {
     throw new UserError(`Path does not exist: ${path}`);
   }
   if (stats.isDirectory()) {
-    return scanDirectory(path);
+    return scanDirectory(absolute);
   }
   if (!SOURCE_FILE.test(path)) {
     throw new UserError(`Unsupported file type: ${path}`);
   }
-  return [path];
+  return [absolute];
 }
 
 function scanDirectory(directory: string): string[] {
