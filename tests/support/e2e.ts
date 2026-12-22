@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -32,10 +40,53 @@ export function expected(name: string): string {
   return readFileSync(join(repository, 'tests/fixtures/expected', `${name}.txt`), 'utf8');
 }
 
+/** Keeps git away from the configuration of the machine and from repositories around it. */
+export const GIT_ISOLATION = {
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CEILING_DIRECTORIES: realpathSync(tmpdir()),
+};
+
+export const COMMIT_DATE = '2024-06-15T12:00:00Z';
+
+export function git(directory: string, args: string[], date = COMMIT_DATE): string {
+  const identity = { NAME: 'Tester', EMAIL: 'tester@example.invalid', DATE: date };
+  const env = Object.fromEntries(
+    Object.entries(identity).flatMap(([name, value]) => [
+      [`GIT_AUTHOR_${name}`, value],
+      [`GIT_COMMITTER_${name}`, value],
+    ]),
+  );
+  const settings = ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
+  const result = spawnSync('git', ['-C', directory, ...settings, ...args], {
+    env: environment(env),
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+/** Writes the files and commits everything. */
+export function commit(directory: string, files: Record<string, string>, date?: string): void {
+  write(directory, files);
+  git(directory, ['add', '--all'], date);
+  git(directory, ['commit', '--quiet', '--allow-empty', '--message', 'change'], date);
+}
+
+/** A temporary git repository with one commit of the files. */
+export function temporaryRepository(t: TestContext, files: Record<string, string>): string {
+  const directory = temporaryDirectory(t);
+  git(directory, ['init', '--quiet', '--initial-branch=main']);
+  commit(directory, files);
+  return directory;
+}
+
 /** NODE_V8_COVERAGE stays inherited, so that the spawned processes count towards coverage. */
 export function environment(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  for (const name of ['NO_COLOR', 'FORCE_COLOR', 'NODE_OPTIONS', 'NODE_DISABLE_COLORS']) {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...GIT_ISOLATION };
+  const inherited = ['NO_COLOR', 'FORCE_COLOR', 'NODE_OPTIONS', 'NODE_DISABLE_COLORS'];
+  const hooks = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'];
+  for (const name of [...inherited, ...hooks]) {
     delete env[name];
   }
   return { ...env, ...overrides };
@@ -92,6 +143,23 @@ export function write(directory: string, files: Record<string, string>): void {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
+}
+
+/** The cells of every row of the console tables, without the borders. */
+export function tableRows(stdout: string): string[][] {
+  return stdout
+    .split('\n')
+    .filter((line) => line.startsWith('│'))
+    .map((line) =>
+      line
+        .split('│')
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+}
+
+export function json(directory: string, file: string) {
+  return JSON.parse(readFileSync(join(directory, file), 'utf8'));
 }
 
 /** The number that --debug prints for a statistic. */

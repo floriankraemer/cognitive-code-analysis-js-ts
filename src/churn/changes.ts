@@ -23,11 +23,11 @@ interface Repository {
 
 /** `files` are absolute paths. */
 export async function countChanges(files: string[], since: string): Promise<ChangeCounts> {
-  const date = parseSince(since);
+  const age = sinceArgument(since);
   const repositories = await groupByRepository(files);
   const changes = new Map(files.map((file) => [file, 0]));
   for (const repository of repositories) {
-    await addChanges(repository, date, changes);
+    await addChanges(repository, age, changes);
   }
   const shallow = repositories.filter((repository) => repository.shallow);
   return { changes, shallowRepositories: shallow.map((repository) => repository.root) };
@@ -38,22 +38,25 @@ const DATE_WORDS =
 
 /**
  * Git accepts any text as a date and reads unknown words as "now", which would report no changes
- * at all, so only words that git knows pass. A plain day starts at midnight; git alone would take
- * the current time of day.
+ * at all, so only words that git knows pass. A plain day is turned into a timestamp: git alone
+ * would take the current time of day, and misreads days before 1971 or after 2099.
  */
-function parseSince(since: string): string {
-  const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(since);
+function sinceArgument(since: string): string {
+  const day = /^\d{4}-\d\d-\d\d$/.test(since);
   if (day && isCalendarDay(since)) {
-    return `${since} 00:00:00`;
+    const midnight = new Date(`${since}T00:00:00`).getTime() / 1000;
+    return `--max-age=${Math.max(0, midnight)}`;
   }
   const words = since.match(/[a-z]+/gi) ?? [];
   const known = words.every((word) => DATE_WORDS.test(word));
-  if (day || !known || !/[a-z\d]/i.test(since)) {
+  // Git takes a bare number such as "2020" for that year, but with the month and day of today.
+  const bare = /^\d+$/.test(since);
+  if (day || bare || !known || !/[a-z\d]/i.test(since)) {
     throw new UserError(
       `Invalid date "${since}": use YYYY-MM-DD or a phrase such as "2 weeks ago".`,
     );
   }
-  return since;
+  return `--since=${since}`;
 }
 
 function isCalendarDay(day: string): boolean {
@@ -95,7 +98,7 @@ async function findRepository(directory: string): Promise<Repository> {
 
 async function addChanges(
   repository: Repository,
-  since: string,
+  age: string,
   changes: Map<string, number>,
 ): Promise<void> {
   if (!(await hasCommits(repository.root))) {
@@ -103,15 +106,7 @@ async function addChanges(
   }
   // The options override user settings that would change which names are printed.
   const args = [
-    ...[
-      '-C',
-      repository.root,
-      'log',
-      '--no-merges',
-      `--since=${since}`,
-      '--format=',
-      '--name-only',
-    ],
+    ...['-C', repository.root, 'log', '--no-merges', age, '--format=', '--name-only'],
     ...['-z', '--root', '--no-renames', '--no-relative', '--no-show-signature', 'HEAD', '--'],
   ];
   await eachRecord(repository.root, args, (path) => {
