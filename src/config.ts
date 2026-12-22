@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
+import type { CacheConfig, Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
+import { className, errorMessage, isObject } from './util.ts';
 
-const CONFIG_FILE = 'tscca.json';
+export const CONFIG_FILE = 'tscca.json';
 
 type JsonObject = Record<string, unknown>;
 type Reader<T> = (value: unknown, path: string) => T;
@@ -24,6 +25,7 @@ export function defaultConfig(): Config {
     showUnderstandability: false,
     showDetailedCognitiveMetrics: true,
     groupByClass: true,
+    cache: { enabled: true, directory: './.tscca.cache' },
     metrics: {
       lineCount: metric(60, 25),
       argCount: metric(4, 1),
@@ -49,7 +51,7 @@ export function loadConfig(
 }
 
 export function isExcluded(method: MethodMetrics, patterns: RegExp[]): boolean {
-  const owner = method.scope.kind === 'class' ? method.scope.name : method.file;
+  const owner = className(method.scope) ?? method.file;
   return patterns.some((pattern) => pattern.test(`${owner}::${method.method}`));
 }
 
@@ -66,7 +68,7 @@ function readJson(file: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new UserError(`Invalid JSON in config file ${file}: ${reason(error)}`);
+    throw new UserError(`Invalid JSON in config file ${file}: ${errorMessage(error)}`);
   }
 }
 
@@ -74,12 +76,8 @@ function readText(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    throw new UserError(`Cannot read config file ${file}: ${reason(error)}`);
+    throw new UserError(`Cannot read config file ${file}: ${errorMessage(error)}`);
   }
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function parseConfig(json: unknown): Config {
@@ -103,8 +101,26 @@ function readCognitive(value: unknown, path: string): Config {
     showUnderstandability: get('showUnderstandability', readBoolean),
     showDetailedCognitiveMetrics: get('showDetailedCognitiveMetrics', readBoolean),
     groupByClass: get('groupByClass', readBoolean),
+    cache: get('cache', readCache),
     metrics: get('metrics', readMetrics),
   };
+}
+
+function readCache(value: unknown, path: string): CacheConfig {
+  const { cache } = defaultConfig();
+  const object = readObject(value, path, Object.keys(cache));
+  return {
+    enabled: field(object, path, 'enabled', readBoolean, cache.enabled),
+    directory: field(object, path, 'directory', readDirectory, cache.directory),
+  };
+}
+
+function readDirectory(value: unknown, path: string): string {
+  const directory = readString(value, path);
+  if (directory.trim() === '') {
+    throw invalid(path, 'a directory path');
+  }
+  return directory;
 }
 
 function readMetrics(value: unknown, path: string): Record<MetricName, MetricConfig> {
@@ -149,10 +165,6 @@ function readObject(value: unknown, path: string, keys: readonly string[]): Json
     throw new UserError(`Invalid config: unknown key "${keyPath(path, unknownKey)}".`);
   }
   return value;
-}
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readString(value: unknown, path: string): string {

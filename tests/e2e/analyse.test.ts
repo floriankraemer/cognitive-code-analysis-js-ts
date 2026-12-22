@@ -64,8 +64,11 @@ describe('reports', () => {
     assert.equal(javascript, typescript);
   });
 
-  test('tscca can analyse its own sources', () => {
-    const { status, stdout, stderr } = tscca(['analyse', 'src'], repository);
+  test('tscca can analyse its own sources', (t) => {
+    const directory = temporaryDirectory(t);
+    cpSync(join(repository, 'src'), join(directory, 'src'), { recursive: true });
+
+    const { status, stdout, stderr } = tscca(['analyse', 'src'], directory);
 
     assert.equal(status, 0);
     assert.equal(stderr, '');

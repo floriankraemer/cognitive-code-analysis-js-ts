@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
+import { cpSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { stripVTControlCharacters } from 'node:util';
 import { run, wantsColour } from '../../src/cli.ts';
-import { expected, project, recordingIo, temporaryDirectory, tscca } from '../support/e2e.ts';
+import {
+  expected,
+  project,
+  recordingIo,
+  temporaryDirectory,
+  tscca,
+  tsccaOnTerminal,
+  withoutPseudoTerminal,
+} from '../support/e2e.ts';
 
 const ESCAPE = '\x1b[';
 const CLEAR_LINE = `\r${ESCAPE}2K`;
@@ -59,10 +68,12 @@ describe('colour', () => {
 });
 
 describe('progress on a terminal', () => {
-  test('the line is redrawn for each file and removed before the report', () => {
-    const { io, written } = recordingIo(project('single-table'), { progress: true });
+  test('the line is redrawn for each file and removed before the report', async (t) => {
+    const directory = temporaryDirectory(t);
+    cpSync(project('single-table'), directory, { recursive: true });
+    const { io, written } = recordingIo(directory, { progress: true });
 
-    const status = run(['analyse', '.'], io);
+    const status = await run(['analyse', '.'], io);
 
     const progress = [1, 2].map((file) => `${CLEAR_LINE}Analysing file ${file}/2`).join('');
     assert.equal(status, 0);
@@ -72,7 +83,7 @@ describe('progress on a terminal', () => {
     );
   });
 
-  test('the line is removed before a parse error is printed', () => {
+  test('the line is removed before a parse error is printed', async () => {
     const events: string[] = [];
     const { io } = recordingIo(project('broken'), {
       progress: true,
@@ -80,27 +91,45 @@ describe('progress on a terminal', () => {
       stderr: (text) => events.push(text),
     });
 
-    run(['analyse', '.'], io);
+    await run(['analyse', '.'], io);
 
     const error = events.findIndex((text) => text.startsWith('broken.ts: '));
     assert.equal(events[error - 1], CLEAR_LINE);
   });
 
-  test('the colour setting reaches the debug summary', () => {
+  test('the colour setting reaches the debug summary', async () => {
     const { io, written } = recordingIo(project('single-table'), { colour: true });
 
-    run(['analyse', '.', '--debug'], io);
+    await run(['analyse', '.', '--debug'], io);
 
     assert.ok(written.stdout.includes(green('Execution Summary:')));
   });
 });
 
-test('an error that the user cannot fix is not swallowed', () => {
+test('an error that the user cannot fix is not swallowed', async () => {
   const { io } = recordingIo(project('ts'), {
     stdout: () => {
       throw new TypeError('defect');
     },
   });
 
-  assert.throws(() => run(['--help'], io), /defect/);
+  await assert.rejects(run(['--help'], io), /defect/);
+});
+
+describe('a real terminal', { skip: withoutPseudoTerminal }, () => {
+  test('shows the progress and colours, and removes the progress line', () => {
+    const { status, output } = tsccaOnTerminal(['analyse', 'src'], project('ts'));
+
+    assert.equal(status, 0);
+    assert.ok(output.includes(`${CLEAR_LINE}Analysing file 4/4${CLEAR_LINE}`), output);
+    assert.ok(output.includes(whiteOnRed('1.386')));
+    assert.ok(stripVTControlCharacters(output).includes('│ total'));
+  });
+
+  test('NO_COLOR removes the colours', () => {
+    const { output } = tsccaOnTerminal(['analyse', 'src'], project('ts'), [], { NO_COLOR: '1' });
+
+    assert.ok(!output.includes(green('Class: Checkout')));
+    assert.ok(output.includes('\nClass: Checkout\n'));
+  });
 });

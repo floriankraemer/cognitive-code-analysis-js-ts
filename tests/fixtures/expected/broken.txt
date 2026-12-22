@@ -1,4 +1,5 @@
 Config: built-in
+Cache: enabled
 
 Found 2 files. Starting analysis.
 

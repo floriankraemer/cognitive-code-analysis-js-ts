@@ -31,6 +31,7 @@ describe('loadConfig', () => {
       showUnderstandability: false,
       showDetailedCognitiveMetrics: true,
       groupByClass: true,
+      cache: { enabled: true, directory: './.tscca.cache' },
     });
     assert.ok(Object.values(metrics).every((metric) => metric.enabled));
     assert.deepEqual(
@@ -89,6 +90,18 @@ describe('loadConfig', () => {
     );
   });
 
+  it('keeps the other cache setting when only one is given', (t) => {
+    assert.deepEqual(load(t, { cognitive: { cache: { enabled: false } } }).cache, {
+      enabled: false,
+      directory: './.tscca.cache',
+    });
+    assert.deepEqual(load(t, { cognitive: { cache: { directory: 'tmp/c' } } }).cache, {
+      enabled: true,
+      directory: 'tmp/c',
+    });
+  });
+
+  const cache = (value: unknown) => ({ cognitive: { cache: value } });
   const metrics = (value: unknown) => ({ cognitive: { metrics: value } });
   const invalid: [json: unknown, message: string][] = [
     [[], '"(root)" must be an object'],
@@ -105,6 +118,11 @@ describe('loadConfig', () => {
       { cognitive: { excludeFilePatterns: ['a', '('] } },
       '"cognitive.excludeFilePatterns[1]" must be a valid regular expression',
     ],
+    [cache(true), '"cognitive.cache" must be an object'],
+    [cache({ path: 'x' }), 'unknown key "cognitive.cache.path"'],
+    [cache({ enabled: 'yes' }), '"cognitive.cache.enabled" must be a boolean'],
+    [cache({ directory: 1 }), '"cognitive.cache.directory" must be a string'],
+    [cache({ directory: ' ' }), '"cognitive.cache.directory" must be a directory path'],
     [metrics([]), '"cognitive.metrics" must be an object'],
     [metrics({ x: {} }), 'unknown key "cognitive.metrics.x"'],
     [metrics({ ifCount: 1 }), '"cognitive.metrics.ifCount" must be an object'],

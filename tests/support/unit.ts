@@ -6,7 +6,7 @@ import type { TestContext } from 'node:test';
 import { analyseSource } from '../../src/analysis/analyse-source.ts';
 import { defaultConfig } from '../../src/config.ts';
 import { scoreMethod } from '../../src/score.ts';
-import type { MethodMetrics, ScoredMethod } from '../../src/types.ts';
+import type { CoverageReport, MethodMetrics, ScoredMethod } from '../../src/types.ts';
 
 export function methods(code: string, file = 'src/a.ts'): MethodMetrics[] {
   return analyseSource(code, file);
@@ -42,4 +42,23 @@ export function tempDir(t: TestContext, files: Record<string, string> = {}): str
     writeFileSync(join(directory, name), content);
   }
   return directory;
+}
+
+export function coverageReport(
+  files: Record<string, number[][]>,
+  roots: string[] = [],
+): CoverageReport {
+  const entries = Object.entries(files).map(
+    ([path, lines]) => [path, new Map(lines as [number, number][])] as const,
+  );
+  return { files: new Map(entries), roots };
+}
+
+/** A report as plain data, for comparisons. */
+export function plainFiles({ files }: CoverageReport): Record<string, number[][]> {
+  return Object.fromEntries([...files].map(([path, lines]) => [path, [...lines]]));
+}
+
+export function methodAt(file: string, line: number, endLine: number): ScoredMethod {
+  return scored({ file, line, endLine });
 }

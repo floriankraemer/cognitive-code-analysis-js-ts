@@ -1,7 +1,15 @@
-import type { Config, MetricName, ScoredMethod } from '../types.ts';
+import type { Config, HalsteadMetrics, MetricName, ScoredMethod } from '../types.ts';
 import { METRIC_NAMES } from '../types.ts';
+import { className } from '../util.ts';
 import type { Colors } from './colors.ts';
-import { formatRanked, formatRated, formatScore, formatWeighted } from './formatter.ts';
+import {
+  formatCoverage,
+  formatRanked,
+  formatRated,
+  formatScore,
+  formatWeighted,
+  withDelta,
+} from './formatter.ts';
 
 export interface Column {
   header: string;
@@ -23,60 +31,66 @@ const METRIC_HEADERS: Record<MetricName, string> = {
   elseCount: 'Else',
 };
 
-export function buildColumns(config: Config, colors: Colors): Column[] {
+export function buildColumns(config: Config, colors: Colors, hasCoverage = false): Column[] {
   const columns: OptionalColumn[] = [
     {
       header: 'Class',
       visible: !config.groupByClass,
-      cell: ({ scope, file }) => (scope.kind === 'class' ? scope.name : file),
+      cell: ({ scope, file }) => className(scope) ?? file,
     },
     { header: 'Method Name', visible: true, cell: ({ method }) => method },
-    ...METRIC_NAMES.map((name) => metricColumn(name, config)),
+    ...METRIC_NAMES.map((name) => metricColumn(name, config, colors)),
     {
       header: 'Cognitive\nComplexity',
       visible: true,
-      cell: ({ score }) => formatScore(score, config.scoreThreshold, colors),
+      cell: ({ score, deltas }) =>
+        withDelta(formatScore(score, config.scoreThreshold, colors), deltas?.score, colors),
     },
     ...halsteadColumns(config, colors),
     {
       header: 'Cyclomatic\nComplexity',
       visible: config.showCyclomaticComplexity,
-      cell: ({ cyclomatic }) => formatRated(cyclomatic, colors),
+      cell: ({ cyclomatic, deltas }) =>
+        withDelta(formatRated(cyclomatic, colors), deltas?.cyclomatic, colors),
     },
     {
       header: 'Understandability',
       visible: config.showUnderstandability,
-      cell: ({ understandability }) => formatRated(understandability, colors),
+      cell: ({ understandability, deltas }) =>
+        withDelta(formatRated(understandability, colors), deltas?.understandability, colors),
+    },
+    {
+      header: config.groupByClass ? 'Line\nCoverage' : 'Coverage',
+      visible: hasCoverage,
+      cell: ({ coverage }) => formatCoverage(coverage),
     },
   ];
   return columns.filter((column) => column.visible);
 }
 
-function metricColumn(name: MetricName, config: Config): OptionalColumn {
+function metricColumn(name: MetricName, config: Config, colors: Colors): OptionalColumn {
   return {
     header: METRIC_HEADERS[name],
     visible: config.showDetailedCognitiveMetrics,
-    cell: ({ counts, weights }) => formatWeighted(counts[name], weights[name]),
+    cell: ({ counts, weights, deltas }) =>
+      withDelta(formatWeighted(counts[name], weights[name]), deltas?.weights[name], colors),
   };
 }
 
 function halsteadColumns(config: Config, colors: Colors): OptionalColumn[] {
-  const visible = config.showHalsteadComplexity;
+  const column = (
+    header: string,
+    key: keyof HalsteadMetrics,
+    limits: { comment: number; error: number },
+  ): OptionalColumn => ({
+    header,
+    visible: config.showHalsteadComplexity,
+    cell: ({ halstead, deltas }) =>
+      withDelta(formatRanked(halstead[key], limits, colors), deltas?.halstead[key], colors),
+  });
   return [
-    {
-      header: 'Halstead\nVolume',
-      visible,
-      cell: ({ halstead }) => formatRanked(halstead.volume, { comment: 100, error: 1000 }, colors),
-    },
-    {
-      header: 'Halstead\nDifficulty',
-      visible,
-      cell: ({ halstead }) => formatRanked(halstead.difficulty, { comment: 10, error: 50 }, colors),
-    },
-    {
-      header: 'Halstead\nEffort',
-      visible,
-      cell: ({ halstead }) => formatRanked(halstead.effort, { comment: 500, error: 5000 }, colors),
-    },
+    column('Halstead\nVolume', 'volume', { comment: 100, error: 1000 }),
+    column('Halstead\nDifficulty', 'difficulty', { comment: 10, error: 50 }),
+    column('Halstead\nEffort', 'effort', { comment: 500, error: 5000 }),
   ];
 }

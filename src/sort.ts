@@ -1,5 +1,6 @@
 import type { MetricName, ScoredMethod } from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
+import { className } from './util.ts';
 
 type FieldValue = (method: ScoredMethod) => number | string;
 
@@ -8,7 +9,7 @@ const FIELDS = new Map<string, FieldValue>([
   ['halstead', (method) => method.halstead.volume],
   ['cyclomatic', (method) => method.cyclomatic.complexity],
   ['understandability', (method) => method.understandability.complexity],
-  ['class', (method) => (method.scope.kind === 'class' ? method.scope.name : '')],
+  ['class', (method) => className(method.scope) ?? ''],
   ['method', (method) => method.method],
   ['file', (method) => method.file],
   ...METRIC_NAMES.map(countField),

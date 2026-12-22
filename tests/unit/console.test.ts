@@ -6,10 +6,12 @@ import { defaultConfig } from '../../src/config.ts';
 import { createColors } from '../../src/console/colors.ts';
 import { buildColumns } from '../../src/console/columns.ts';
 import {
+  formatCoverage,
   formatRanked,
   formatRated,
   formatScore,
   formatWeighted,
+  withDelta,
 } from '../../src/console/formatter.ts';
 import { renderReport } from '../../src/console/reporter.ts';
 import { renderTable } from '../../src/console/table.ts';
@@ -254,5 +256,92 @@ describe('renderReport', () => {
   it('is empty when nothing is visible', () => {
     assert.equal(renderReport([scored()], defaultConfig(), plain), '');
     assert.equal(renderReport([], config(), plain), '');
+  });
+});
+
+describe('delta cells', () => {
+  const cases: [delta: number | undefined, expected: string][] = [
+    [undefined, 'x'],
+    [0, 'x'],
+    [0.0004, 'x'],
+    [-0.0004, 'x'],
+    [0.4054, 'x\n<e>Δ +0.405</e>'],
+    [-2, 'x\n<i>Δ -2</i>'],
+  ];
+  for (const [delta, expected] of cases) {
+    it(`renders a change of ${delta}`, () => assert.equal(withDelta('x', delta, marked), expected));
+  }
+
+  it('shows the change of each measure in its column', () => {
+    const config = {
+      ...defaultConfig(),
+      showHalsteadComplexity: true,
+      showCyclomaticComplexity: true,
+      showUnderstandability: true,
+    };
+    const method = scored();
+    method.deltas = {
+      weights: { ...method.weights, ifCount: 1 },
+      score: 2,
+      cyclomatic: -3,
+      halstead: { volume: 4, difficulty: -5, effort: 6 },
+      understandability: 7,
+    };
+    const second = Object.fromEntries(
+      buildColumns(config, plain).map(({ header, cell }) => [header, cell(method).split('\n')[1]]),
+    );
+    assert.partialDeepStrictEqual(second, {
+      If: 'Δ +1',
+      Else: undefined,
+      'Cognitive\nComplexity': 'Δ +2',
+      'Halstead\nVolume': 'Δ +4',
+      'Halstead\nDifficulty': 'Δ -5',
+      'Halstead\nEffort': 'Δ +6',
+      'Cyclomatic\nComplexity': 'Δ -3',
+      Understandability: 'Δ +7',
+    });
+  });
+
+  it('colours each line of a cell on its own and leaves the padding plain', () => {
+    const colors = createColors(true);
+    const cell = withDelta(colors.info('1'), 2.5, colors);
+    const table = renderTable(['A long header'], [[cell]]);
+    assert.ok(table.includes(`│ ${colors.info('1')}             │\n`));
+    assert.ok(table.includes(`│ ${colors.error('Δ +2.5')}        │\n`));
+  });
+});
+
+describe('coverage cells', () => {
+  const cases: [share: number | undefined, expected: string][] = [
+    [undefined, 'N/A'],
+    [0, '0.00%'],
+    [1, '100.00%'],
+    [13 / 18, '72.22%'],
+    [2 / 3, '66.67%'],
+  ];
+  for (const [share, expected] of cases) {
+    it(`shows ${share} as ${expected}`, () => assert.equal(formatCoverage(share), expected));
+  }
+
+  const lastHeader = (groupByClass: boolean, hasCoverage: boolean) =>
+    buildColumns({ ...defaultConfig(), groupByClass }, plain, hasCoverage).at(-1)?.header;
+
+  it('adds the column only with coverage, headed by the mode', () => {
+    assert.equal(lastHeader(true, true), 'Line\nCoverage');
+    assert.equal(lastHeader(false, true), 'Coverage');
+    assert.equal(lastHeader(true, false), 'Cognitive\nComplexity');
+  });
+
+  const report = (...methods: ReturnType<typeof scored>[]) =>
+    renderReport(methods, { ...defaultConfig(), showOnlyMethodsExceedingThreshold: false }, plain);
+
+  it('shows N/A for methods the report does not know', () => {
+    const output = report(scored({ coverage: 0.5 }), scored({ method: 'g', file: 'src/b.ts' }));
+    assert.match(output, /50\.00%/);
+    assert.match(output, /N\/A/);
+  });
+
+  it('leaves the column out when no method has a value', () => {
+    assert.doesNotMatch(report(scored()), /Coverage|N\/A/);
   });
 });
