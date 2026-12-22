@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import {
@@ -15,6 +15,8 @@ import {
 } from '../support/e2e.ts';
 
 const HINT = 'Run "tscca --help" for usage.\n';
+const ANALYSE_HINT = 'Run "tscca analyse --help" for usage.\n';
+const HEADER = 'Config: built-in\nCache: enabled\n\n';
 
 describe('help and version', () => {
   for (const flag of ['-h', '--help']) {
@@ -23,12 +25,59 @@ describe('help and version', () => {
 
       assert.equal(status, 0);
       assert.equal(stderr, '');
-      assert.match(stdout, /^Usage: tscca analyse <path>\.\.\. \[options\]\n/);
-      for (const option of ['--config', '--sort-by', '--sort-order', '--debug', '--version']) {
-        assert.ok(stdout.includes(option), option);
+      assert.match(stdout, /^Usage: tscca <command> \[options\]\n/);
+      for (const text of ['analyse, analyze <path>...', 'init', '--help', '--version']) {
+        assert.ok(stdout.includes(text), text);
       }
     });
   }
+
+  const commands = [
+    {
+      command: 'analyse',
+      usage: 'Usage: tscca analyse <path>... [options]\n',
+      options: [
+        '--config',
+        '--sort-by',
+        '--sort-order',
+        '--baseline',
+        '--generate-baseline',
+        '--coverage-clover',
+        '--coverage-cobertura',
+        '--coverage-lcov',
+        '--clear-cache',
+        '--debug',
+        '--help',
+      ],
+    },
+    {
+      command: 'init',
+      usage: 'Usage: tscca init [options]\n',
+      options: ['--path', '--silent', '--force', '--help'],
+    },
+  ];
+  for (const { command, usage, options } of commands) {
+    for (const flag of ['-h', '--help']) {
+      test(`${command} ${flag} prints the options of the command`, (t) => {
+        const directory = temporaryDirectory(t);
+
+        const { status, stdout, stderr } = tscca([command, flag], directory);
+
+        assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
+        assert.ok(stdout.startsWith(usage), stdout);
+        for (const option of options) {
+          assert.ok(stdout.includes(option), option);
+        }
+        assert.deepEqual(readdirSync(directory), []);
+      });
+    }
+  }
+
+  test('analyze --help is the same as analyse --help', () => {
+    const help = (command: string) => tscca([command, '--help'], project('ts'));
+
+    assert.deepEqual(help('analyze'), help('analyse'));
+  });
 
   for (const flag of ['-V', '--version']) {
     test(`${flag} prints the version of package.json`, () => {
@@ -52,9 +101,18 @@ describe('help and version', () => {
 describe('wrong usage fails with a message on stderr and no output', () => {
   const cases = [
     { args: ['frob'], message: `Unknown command "frob"\n${HINT}` },
-    { args: ['analyse'], message: `Missing path to analyse\n${HINT}` },
-    { args: ['analyse', ','], message: `Missing path to analyse\n${HINT}` },
-    { args: ['analyse', '--nope'], message: `Unknown option '--nope'\n${HINT}` },
+    { args: ['--debug', 'analyse'], message: `Unknown option '--debug'\n${HINT}` },
+    { args: ['analyse'], message: `Missing path to analyse\n${ANALYSE_HINT}` },
+    { args: ['analyse', ','], message: `Missing path to analyse\n${ANALYSE_HINT}` },
+    { args: ['analyse', '--nope'], message: `Unknown option '--nope'\n${ANALYSE_HINT}` },
+    {
+      args: ['init', '--nope'],
+      message: `Unknown option '--nope'\nRun "tscca init --help" for usage.\n`,
+    },
+    {
+      args: ['init', 'x'],
+      message: `Unexpected argument 'x'\nRun "tscca init --help" for usage.\n`,
+    },
     { args: ['analyse', 'src', '--config'], message: /^Option .*--config.* argument missing\n/ },
     { args: ['analyse', 'src', '--sort-by', 'nah'], message: /^Invalid sort field "nah"\. / },
     {
@@ -118,18 +176,18 @@ describe('nothing to report', () => {
     {
       title: 'no source files',
       files: { 'src/types.d.ts': 'export {};\n' },
-      output: 'Config: built-in\n\nNo source files found.\n',
+      output: `${HEADER}No source files found.\n`,
     },
     {
       title: 'no functions',
       files: { 'src/constants.ts': 'export const answer = 42;\n' },
-      output: 'Config: built-in\n\nFound 1 file. Starting analysis.\n\nNo functions found.\n',
+      output: `${HEADER}Found 1 file. Starting analysis.\n\nNo functions found.\n`,
     },
     {
       title: 'nothing above the threshold',
       files: { 'src/one.ts': 'export const one = () => 1;\n' },
       output:
-        'Config: built-in\n\nFound 1 file. Starting analysis.\n\n' +
+        `${HEADER}Found 1 file. Starting analysis.\n\n` +
         'No function exceeds the score threshold of 0.5.\n',
     },
   ];
@@ -212,8 +270,14 @@ describe('sorting', () => {
   }
 });
 
-test('--debug appends timings and counts to the report', () => {
-  const { status, stdout, stderr } = tscca(['analyse', '.', '--debug'], project('broken'));
+test('--debug appends timings and counts to the report', (t) => {
+  const directory = temporaryDirectory(t);
+  cpSync(project('broken'), directory, {
+    recursive: true,
+    filter: (path) => !path.includes('.tscca.'),
+  });
+
+  const { status, stdout, stderr } = tscca(['analyse', '.', '--debug'], directory);
   const report = expected('broken');
 
   assert.equal(status, 0);
@@ -232,6 +296,7 @@ test('--debug appends timings and counts to the report', () => {
       '    Render report: <time>',
       'Statistics:',
       '    Files found: 2',
+      '    Files from cache: 0',
       '    Files failed: 1',
       '    Functions measured: 1',
       '',

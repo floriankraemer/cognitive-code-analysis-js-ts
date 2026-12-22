@@ -1,4 +1,5 @@
 Config: ./tscca.json
+Cache: enabled
 
 Found 2 files. Starting analysis.
 
