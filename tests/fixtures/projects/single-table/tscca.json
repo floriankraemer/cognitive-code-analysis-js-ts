@@ -1,0 +1,7 @@
+{
+  "cognitive": {
+    "groupByClass": false,
+    "showDetailedCognitiveMetrics": false,
+    "showOnlyMethodsExceedingThreshold": false
+  }
+}

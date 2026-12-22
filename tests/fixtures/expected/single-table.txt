@@ -1,0 +1,13 @@
+Config: ./tscca.json
+
+Found 2 files. Starting analysis.
+
+All Methods (2 total)
+┌───────────┬─────────────┬────────────┐
+│ Class     │ Method Name │ Cognitive  │
+│           │             │ Complexity │
+├───────────┼─────────────┼────────────┤
+│ Checkout  │ total       │ 1.386      │
+│ flags.mjs │ combine     │ 1.099      │
+└───────────┴─────────────┴────────────┘
+

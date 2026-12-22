@@ -1,0 +1,8 @@
+{
+  "cognitive": {
+    "showOnlyMethodsExceedingThreshold": false,
+    "showHalsteadComplexity": true,
+    "showCyclomaticComplexity": true,
+    "showUnderstandability": true
+  }
+}
