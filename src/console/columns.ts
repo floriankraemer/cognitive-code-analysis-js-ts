@@ -13,6 +13,8 @@ import {
 
 export interface Column {
   header: string;
+  /** Lets report files tell names and the score apart from the other numbers. */
+  kind?: 'name' | 'score';
   cell(method: ScoredMethod): string;
 }
 
@@ -35,13 +37,15 @@ export function buildColumns(config: Config, colors: Colors, hasCoverage = false
   const columns: OptionalColumn[] = [
     {
       header: 'Class',
+      kind: 'name',
       visible: !config.groupByClass,
       cell: ({ scope, file }) => className(scope) ?? file,
     },
-    { header: 'Method Name', visible: true, cell: ({ method }) => method },
+    { header: 'Method Name', kind: 'name', visible: true, cell: ({ method }) => method },
     ...METRIC_NAMES.map((name) => metricColumn(name, config, colors)),
     {
       header: 'Cognitive\nComplexity',
+      kind: 'score',
       visible: true,
       cell: ({ score, deltas }) =>
         withDelta(formatScore(score, config.scoreThreshold, colors), deltas?.score, colors),

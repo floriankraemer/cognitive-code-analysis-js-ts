@@ -1,11 +1,11 @@
+import { groupByScope, visibleMethods } from '../groups.ts';
 import type { Config, ScoredMethod } from '../types.ts';
-import { className } from '../util.ts';
 import type { Colors } from './colors.ts';
 import { buildColumns, type Column } from './columns.ts';
 import { renderTable } from './table.ts';
 
 export function renderReport(methods: ScoredMethod[], config: Config, colors: Colors): string {
-  const visible = methods.filter((method) => !isHidden(method, config));
+  const visible = visibleMethods(methods, config);
   if (visible.length === 0) {
     return '';
   }
@@ -18,34 +18,6 @@ export function renderReport(methods: ScoredMethod[], config: Config, colors: Co
   return groupByScope(visible)
     .map((group) => renderSection(titles(group[0]), group, columns, colors))
     .join('');
-}
-
-function isHidden({ score }: ScoredMethod, config: Config): boolean {
-  return config.showOnlyMethodsExceedingThreshold && score <= config.scoreThreshold;
-}
-
-type Group = [ScoredMethod, ...ScoredMethod[]];
-
-/** Class names are not unique across JavaScript files, so the file is part of the identity. */
-function groupByScope(methods: ScoredMethod[]): Group[] {
-  const groups = new Map<string, Group>();
-  for (const method of methods) {
-    const key = JSON.stringify([method.file, method.scope]);
-    const group = groups.get(key);
-    if (group) {
-      group.push(method);
-      continue;
-    }
-    groups.set(key, [method]);
-  }
-  return [...groups.values()].sort(
-    ([a], [b]) =>
-      compare(className(a.scope) ?? '', className(b.scope) ?? '') || compare(a.file, b.file),
-  );
-}
-
-function compare(a: string, b: string): number {
-  return Number(a > b) - Number(a < b);
 }
 
 function titles({ scope, file }: ScoredMethod): string[] {
