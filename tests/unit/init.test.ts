@@ -150,7 +150,10 @@ describe('runInit', () => {
   it('reports a path that cannot be written', async (t) => {
     const result = await init(t, { files: { file: '' }, options: { path: 'file/x.json' } });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /ENOTDIR|EEXIST/);
+    assert.match(
+      result.stderr,
+      /: (a part of the path is a file, not a directory|a file is in the way)\.\n$/,
+    );
     assert.equal(result.stdout, '');
   });
 
