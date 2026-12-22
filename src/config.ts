@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
+import type { CacheConfig, Config, MethodMetrics, MetricConfig, MetricName } from './types.ts';
 import { METRIC_NAMES, UserError } from './types.ts';
 
 const CONFIG_FILE = 'tscca.json';
@@ -24,6 +24,7 @@ export function defaultConfig(): Config {
     showUnderstandability: false,
     showDetailedCognitiveMetrics: true,
     groupByClass: true,
+    cache: { enabled: true, directory: './.tscca.cache' },
     metrics: {
       lineCount: metric(60, 25),
       argCount: metric(4, 1),
@@ -103,8 +104,26 @@ function readCognitive(value: unknown, path: string): Config {
     showUnderstandability: get('showUnderstandability', readBoolean),
     showDetailedCognitiveMetrics: get('showDetailedCognitiveMetrics', readBoolean),
     groupByClass: get('groupByClass', readBoolean),
+    cache: get('cache', readCache),
     metrics: get('metrics', readMetrics),
   };
+}
+
+function readCache(value: unknown, path: string): CacheConfig {
+  const { cache } = defaultConfig();
+  const object = readObject(value, path, Object.keys(cache));
+  return {
+    enabled: field(object, path, 'enabled', readBoolean, cache.enabled),
+    directory: field(object, path, 'directory', readDirectory, cache.directory),
+  };
+}
+
+function readDirectory(value: unknown, path: string): string {
+  const directory = readString(value, path);
+  if (directory.trim() === '') {
+    throw invalid(path, 'a directory path');
+  }
+  return directory;
 }
 
 function readMetrics(value: unknown, path: string): Record<MetricName, MetricConfig> {

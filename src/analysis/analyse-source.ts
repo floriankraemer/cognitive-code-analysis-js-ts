@@ -23,6 +23,7 @@ function measure(unit: FunctionUnit, file: string): MethodMetrics {
     scope: unit.scope,
     method: unit.method,
     line: unit.node.loc?.start.line ?? 0,
+    endLine: unit.node.loc?.end.line ?? 0,
     counts: cognitive.result(),
     cyclomatic: cyclomatic.result(),
     halstead: halstead.result(),

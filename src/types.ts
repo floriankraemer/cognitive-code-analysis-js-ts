@@ -52,21 +52,51 @@ export interface MethodMetrics {
   scope: Scope;
   method: string;
   line: number;
+  endLine: number;
   counts: MetricCounts;
   cyclomatic: RatedComplexity;
   halstead: HalsteadMetrics;
   understandability: RatedComplexity;
 }
 
+/** Changes since the baseline: current value minus baseline value, unrounded. */
+export interface Deltas {
+  weights: Record<MetricName, number>;
+  score: number;
+  cyclomatic: number;
+  halstead: HalsteadMetrics;
+  understandability: number;
+}
+
 export interface ScoredMethod extends MethodMetrics {
   weights: Record<MetricName, number>;
   score: number;
+  /** Missing without a baseline and for functions that the baseline does not know. */
+  deltas?: Deltas;
+  /** Share of covered lines from 0 to 1; missing when no coverage report knows the function. */
+  coverage?: number;
+}
+
+/** Hits per executable line of one source file. */
+export type LineHits = ReadonlyMap<number, number>;
+
+/** Coverage reports in any format, reduced to lines; keys are paths as written in the report. */
+export interface CoverageReport {
+  files: ReadonlyMap<string, LineHits>;
+  /** Directories that relative paths in the report may start from. */
+  roots: readonly string[];
 }
 
 export interface MetricConfig {
   threshold: number;
   scale: number;
   enabled: boolean;
+}
+
+export interface CacheConfig {
+  enabled: boolean;
+  /** As configured, relative to the working directory. */
+  directory: string;
 }
 
 export interface Config {
@@ -79,6 +109,7 @@ export interface Config {
   showUnderstandability: boolean;
   showDetailedCognitiveMetrics: boolean;
   groupByClass: boolean;
+  cache: CacheConfig;
   metrics: Record<MetricName, MetricConfig>;
 }
 
