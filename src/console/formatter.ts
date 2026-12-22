@@ -32,3 +32,17 @@ export function formatRated({ complexity, riskLevel }: RatedComplexity, colors: 
   }[riskLevel];
   return `${complexity} (${paint(riskLevel)})`;
 }
+
+/** Appends the change since the baseline as a second cell line. */
+export function withDelta(cell: string, delta: number | undefined, colors: Colors): string {
+  const rounded = round3(delta ?? 0);
+  if (rounded === 0) {
+    return cell;
+  }
+  const line = rounded > 0 ? colors.error(`Δ +${rounded}`) : colors.info(`Δ ${rounded}`);
+  return `${cell}\n${line}`;
+}
+
+export function formatCoverage(coverage: number | undefined): string {
+  return coverage === undefined ? 'N/A' : `${(coverage * 100).toFixed(2)}%`;
+}

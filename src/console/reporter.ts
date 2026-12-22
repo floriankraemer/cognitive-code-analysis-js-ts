@@ -8,7 +8,8 @@ export function renderReport(methods: ScoredMethod[], config: Config, colors: Co
   if (visible.length === 0) {
     return '';
   }
-  const columns = buildColumns(config, colors);
+  const hasCoverage = methods.some((method) => method.coverage !== undefined);
+  const columns = buildColumns(config, colors, hasCoverage);
   if (!config.groupByClass) {
     const title = `All Methods (${visible.length} total)`;
     return renderSection([title], visible, columns, colors);
