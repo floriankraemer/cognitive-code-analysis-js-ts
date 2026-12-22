@@ -22,6 +22,8 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); }
 thead th { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 tbody th { font-weight: 600; }
+/* Narrow screens scroll instead: wrapping would squeeze the names to a few letters per line. */
+@media (min-width: 60rem) { tbody th, td:not(.number, .risk) { overflow-wrap: anywhere; } }
 tbody tr:last-child > * { border-bottom: 0; }
 .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .risk { font-weight: 600; }
