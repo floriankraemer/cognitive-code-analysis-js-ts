@@ -847,6 +847,7 @@ Not ported on purpose:
 
 - the performance settings of the PHP version
 - `csvAppendIfCountColumns`
+- `skipHiddenMetrics`, because calculating the hidden metrics takes no measurable time in tscca
 
 ## Development
 
