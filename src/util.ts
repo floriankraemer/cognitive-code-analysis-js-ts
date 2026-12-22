@@ -25,3 +25,8 @@ export function sha256(text: string): string {
 export function className(scope: Scope): string | undefined {
   return scope.kind === 'class' ? scope.name : undefined;
 }
+
+/** UTC, `YYYY-MM-DD HH:MM:SS`. */
+export function formatTimestamp(date: Date): string {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}

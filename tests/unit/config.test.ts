@@ -32,6 +32,7 @@ describe('loadConfig', () => {
       showDetailedCognitiveMetrics: true,
       groupByClass: true,
       cache: { enabled: true, directory: './.tscca.cache' },
+      customReporters: { cognitive: {}, churn: {} },
     });
     assert.ok(Object.values(metrics).every((metric) => metric.enabled));
     assert.deepEqual(

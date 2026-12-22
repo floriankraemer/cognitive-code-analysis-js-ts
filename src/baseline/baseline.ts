@@ -1,7 +1,7 @@
 import { round3 } from '../score.ts';
 import type { Config, Deltas, MetricCounts, MetricName, ScoredMethod } from '../types.ts';
 import { METRIC_NAMES } from '../types.ts';
-import { className, sha256 } from '../util.ts';
+import { className, formatTimestamp, sha256 } from '../util.ts';
 
 export const BASELINE_VERSION = '1.0';
 
@@ -32,7 +32,7 @@ export interface Baseline {
 export function createBaseline(methods: ScoredMethod[], config: Config, now: Date): Baseline {
   return {
     version: BASELINE_VERSION,
-    createdAt: now.toISOString().slice(0, 19).replace('T', ' '),
+    createdAt: formatTimestamp(now),
     configHash: configHash(config),
     metrics: methods.map(toBaselineMetric),
   };

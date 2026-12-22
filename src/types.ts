@@ -77,6 +77,26 @@ export interface ScoredMethod extends MethodMetrics {
   coverage?: number;
 }
 
+export type ChurnRisk = 'low' | 'medium' | 'high' | 'critical';
+
+/** Everything measured in one class, or in the functions of one file outside of classes. */
+export interface ChurnMetrics {
+  file: string;
+  scope: Scope;
+  /** Sum of the scores of its functions. */
+  score: number;
+  /** Commits that changed the file. */
+  timesChanged: number;
+  churn: number;
+  /** Set for every entry when a coverage report was given, and for none otherwise. */
+  risk?: {
+    /** Share of covered lines from 0 to 1; 0 when the report does not know the code. */
+    coverage: number;
+    churn: number;
+    level: ChurnRisk;
+  };
+}
+
 /** Hits per executable line of one source file. */
 export type LineHits = ReadonlyMap<number, number>;
 
@@ -99,6 +119,12 @@ export interface CacheConfig {
   directory: string;
 }
 
+/** Paths of reporter modules by report type, relative to the configuration file. */
+export interface CustomReporters {
+  cognitive: Record<string, string>;
+  churn: Record<string, string>;
+}
+
 export interface Config {
   excludeFilePatterns: RegExp[];
   excludePatterns: RegExp[];
@@ -110,6 +136,7 @@ export interface Config {
   showDetailedCognitiveMetrics: boolean;
   groupByClass: boolean;
   cache: CacheConfig;
+  customReporters: CustomReporters;
   metrics: Record<MetricName, MetricConfig>;
 }
 
