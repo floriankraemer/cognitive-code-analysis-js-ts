@@ -45,9 +45,11 @@ export function coverageWarning(
   if (matched === files.length) {
     return undefined;
   }
-  const noun = files.length === 1 ? 'file' : 'files';
+  if (files.length === 1) {
+    return `Coverage report ${path} does not match the analysed file.`;
+  }
   const share = matched === 0 ? 'none of the' : `${matched} of`;
-  return `Coverage report ${path} matched ${share} ${files.length} analysed ${noun}.`;
+  return `Coverage report ${path} matched ${share} ${files.length} analysed files.`;
 }
 
 function coveredShare(lines: LineHits, first: number, last: number): number | undefined {
